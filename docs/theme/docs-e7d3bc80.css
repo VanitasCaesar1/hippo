@@ -1,0 +1,214 @@
+/* hippo docs: the rules these pages need beyond hippo.css. Only the web
+   theme contract's custom properties, so a web theme restyles the docs as it
+   restyles the feed and the registry. */
+.hp-page-docs .hp-main {
+  padding: 8px 1em 16px;
+}
+@media (max-width: 749px) {
+  .hp-page-docs .hp-main {
+    padding: 8px 16px 16px;
+  }
+}
+.docs-toc {
+  margin: 0.5em 0;
+  font-size: var(--hp-size-meta);
+  line-height: var(--hp-line);
+}
+.docs-toc summary {
+  padding: 5px 0;
+  cursor: pointer;
+  color: var(--hp-muted);
+}
+.docs-toc ol,
+.docs-side ol {
+  margin: 0;
+  padding: 0 0 0 var(--hp-indent);
+  list-style: none;
+}
+.docs-toc > ol,
+.docs-side > ol {
+  padding: 0;
+}
+.docs-toc a[aria-current="page"],
+.docs-side a[aria-current="page"] {
+  color: var(--hp-text);
+  font-weight: bold;
+  text-decoration: none;
+}
+.docs-side {
+  display: none;
+}
+/* On a wide screen the contents stay beside the page. */
+@media (min-width: 1000px) {
+  .hp-page-docs .hp-main {
+    display: grid;
+    grid-template-columns: 13em minmax(0, 1fr);
+    grid-template-areas: "side body" "side pager";
+    column-gap: 2em;
+  }
+  .docs-side {
+    display: block;
+    grid-area: side;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: 100vh;
+    overflow-y: auto;
+    font-size: var(--hp-size-meta);
+    line-height: var(--hp-line);
+  }
+  .docs-toc {
+    display: none;
+  }
+  .hp-page-docs .hp-md {
+    grid-area: body;
+  }
+  .docs-pager {
+    grid-area: pager;
+  }
+}
+.docs-toc .part-title,
+.docs-side .part-title {
+  margin-top: 0.5em;
+  font-weight: bold;
+}
+.hp-md {
+  line-height: var(--hp-line);
+}
+.hp-md h1,
+.hp-md h2,
+.hp-md h3,
+.hp-md h4 {
+  margin: 1em 0 0.25em;
+  font-size: var(--hp-size-title);
+  line-height: var(--hp-line);
+}
+.hp-md h1 {
+  margin-top: 0;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--hp-rule);
+}
+.hp-md h2 {
+  padding-bottom: 0.125em;
+  border-bottom: 1px solid var(--hp-rule);
+}
+.hp-md h4 {
+  color: var(--hp-muted);
+}
+/* Headings step down in size, so a page's title reads above its sections. */
+.hp-page-docs .hp-md h1 {
+  font-size: calc(var(--hp-size-title) * 1.6);
+  line-height: 1.2;
+}
+.hp-page-docs .hp-md h2 {
+  margin-top: 1.5em;
+  font-size: calc(var(--hp-size-title) * 1.25);
+}
+.hp-page-docs .hp-md :is(h3, h4) {
+  font-size: calc(var(--hp-size-title) * 1.1);
+}
+.hp-page-docs .hp-md :is(h1, h2, h3, h4) code {
+  font-size: inherit;
+}
+/* Prose keeps a readable line length; code and tables use the full width. */
+.hp-page-docs .hp-md > :is(p, ul, ol, blockquote) {
+  max-width: 48em;
+}
+.hp-md .header,
+.hp-md .header:visited {
+  color: inherit;
+  text-decoration: none;
+}
+.hp-md ul,
+.hp-md ol {
+  margin: 0 0 0.5em;
+  padding: 0 0 0 var(--hp-indent);
+}
+.hp-md li > p {
+  margin: 0;
+}
+.hp-md pre {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+  font-size: var(--hp-size-text);
+  line-height: var(--hp-line);
+}
+.hp-md pre code {
+  padding: 0;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.hp-md code {
+  font-size: var(--hp-size-text);
+}
+.hp-md table {
+  width: 100%;
+  margin: 0 0 0.5em;
+  border-collapse: collapse;
+}
+.hp-md th,
+.hp-md td {
+  padding: 0.125em 0.5em;
+  border: 1px solid var(--hp-rule);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+.hp-md .table-wrapper {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.hp-md .table-wrapper table {
+  width: auto;
+  min-width: 100%;
+}
+.hp-md blockquote {
+  margin: 0 0 0.5em;
+  padding: 0 0 0 1em;
+  border-left: 1px solid var(--hp-rule);
+  color: var(--hp-muted);
+}
+.hp-md hr {
+  border: 0;
+  border-top: 1px solid var(--hp-rule);
+}
+.docs-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  margin: 1em 0 0;
+  padding: 0.5em 0 0;
+  border-top: 1px solid var(--hp-rule);
+  font-size: var(--hp-size-title);
+}
+.docs-pager .hp-sep {
+  display: none;
+}
+.docs-pager a[rel="next"] {
+  margin-left: auto;
+  text-align: right;
+}
+.docs-toc a,
+.docs-side a,
+.docs-pager a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+.hp-md td code,
+.hp-md th code {
+  overflow-wrap: normal;
+}
+/* On a phone a wide table scrolls inside its box; a floor on each cell keeps
+   its prose columns from shrinking to one word a line. */
+@media (max-width: 599px) {
+  .hp-page-docs .hp-md .table-wrapper :is(th, td) {
+    min-width: 9em;
+  }
+  .hp-page-docs .hp-md .table-wrapper :is(th, td):nth-child(n+3):last-child {
+    min-width: 16em;
+  }
+}
