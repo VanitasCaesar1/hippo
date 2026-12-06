@@ -17,6 +17,12 @@
      --ok     green   confirmed by the second model
      --bad    red     rejected, harmful, or running dry                              */
 
+/* Every rule of this file is in the `site` layer, which comes before
+   glass.css's Tailwind layers (theme, utilities), so the Liquid Glass
+   components' own classes win over this page's resets (button, a, ul). */
+@layer theme, base, site, components, utilities;
+@layer site {
+
 :root {
   --canvas: #0A0A0A;
   --dot: rgba(255, 255, 255, .09);
@@ -287,12 +293,11 @@ html:has(.lp) { height: auto; scroll-behavior: smooth; }
 /* ---------- top ---------- */
 .top { display: flex; align-items: center; justify-content: space-between; padding-top: 18px; padding-bottom: 18px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font: 700 20px/1 var(--sans); color: var(--text); }
-.aka { font: 400 13px/1 var(--sans); color: var(--faint); margin-left: 2px; }
 .top nav { display: flex; align-items: center; gap: 4px; }
 .top nav a.opt { padding: 8px 10px; border-radius: 8px; font: 500 14px/1 var(--sans); color: var(--muted); text-decoration: none; }
 .top nav a.opt:hover { color: var(--text); background: var(--hover); }
 .top nav .btn { margin-left: 8px; }
-@media (max-width: 700px) { .top nav a.opt, .aka { display: none; } }
+@media (max-width: 700px) { .top nav a.opt { display: none; } }
 
 /* ---------- install line and the two buttons ---------- */
 .get { display: flex; flex-direction: column; gap: 8px; max-width: 760px; min-width: 0; }
@@ -495,3 +500,57 @@ html:has(.lp) { height: auto; scroll-behavior: smooth; }
 }
 /* a small phone: the two links still fit on one line */
 @media (max-width: 380px) { .next-in { padding: 24px 16px; } .lp .capsule a { padding: 0 12px; font-size: 13.5px; } }
+}
+
+/* ---------- Liquid Glass islands (glass.js; see glass/src/main.tsx) ----------
+   Each part marked data-glass gets data-glass-on once its component mounts.
+   Until then, or without the script, the plain look above stands. These rules
+   are outside the site layer, so they win over the components' Tailwind
+   classes where they must (hiding, spacing). */
+.top nav[data-glass-on] { gap: 10px; }
+.top nav[data-glass-on] a { text-decoration: none; }
+.top nav .g-nav-opt { color: var(--muted); font-weight: 500; }
+.top nav .g-nav-opt:hover { color: var(--text); }
+@media (max-width: 700px) { .top nav .g-nav-group { display: none; } }
+
+.cmdrow { display: flex; gap: 8px; align-items: center; width: 100%; max-width: 760px; min-width: 0; }
+.cmdrow .cmdline { flex: 1; }
+.copy:empty { display: none; }
+.copy { flex: none; display: inline-flex; }
+
+.cta-b { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+.cta-b .g-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.cta-b .g-label { display: inline-flex; align-items: center; gap: 8px; }
+.lp .cta-b a { text-decoration: none; }
+
+/* cards: the glass card replaces .card's own surface */
+[data-glass="cards"][data-glass-on] > li { display: flex; min-width: 0; }
+.g-card { flex: 1; min-width: 0; }
+.g-card-in { display: flex; flex-direction: column; gap: 10px; padding: 18px; }
+.g-card-in .card-h { display: flex; align-items: center; gap: 9px; }
+.g-card-in .t-title { font-size: 16px; }
+.g-card-in .t-small { font-size: 14.5px; line-height: 1.5; }
+.next-l[data-glass-on] > li { background: none; box-shadow: none; padding: 0; border-radius: 22px; }
+.next .g-card-in .t-title { color: inherit; }
+
+/* the 1.0 badge and links */
+.next-badge { margin-bottom: 10px; }
+.next-badge[data-glass-on] { background: none; padding: 0; height: auto; }
+.capsule[data-glass-on] { background: none; box-shadow: none; padding: 0; border-radius: 0; }
+.lp .capsule[data-glass-on] a { height: auto; padding: 0 18px; position: static; }
+.capsule[data-glass-on] a + a::before { display: none; }
+
+/* install: tabs over one card of commands */
+.g-install { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.g-tabs { max-width: 100%; overflow-x: auto; }
+.g-install-card { display: flex; flex-direction: column; gap: 12px; padding: 18px; }
+.g-cmd { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.g-cmd-t { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 10px 12px; border-radius: 12px; font: 400 13.5px/1.5 var(--mono); background: var(--inset); }
+.lp .g-cmd-t { white-space: nowrap; }
+.g-cmd-t .p { color: var(--faint); user-select: none; }
+.in-main[data-glass-on] { display: block; }
+
+/* questions: glass tiles */
+.faq-l[data-glass-on] { border-top: 0; }
+.g-faq { width: 100%; }
+.g-faq-a p { color: inherit; padding: 0; max-width: 720px; }
