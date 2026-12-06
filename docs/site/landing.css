@@ -390,6 +390,11 @@ html:has(.lp) { height: auto; scroll-behavior: smooth; }
 
 /* the dotted ground fades into the page under the window, with no rule */
 .lp-a .hero { background-image: linear-gradient(to bottom, transparent 60%, var(--canvas)), radial-gradient(var(--dot) 1px, transparent 1.5px); background-size: auto, 24px 24px; padding-top: 48px; padding-bottom: 24px; }
+/* with the script, the dots are drawn on a canvas instead: the pond (glass/src/pond.ts) */
+.lp-a .hero { position: relative; }
+.lp-a .hero[data-pond] { background-image: none; }
+.lp-a .hero .pond { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lp-a .hero .wrap { position: relative; }
 .lp-a .hero .wrap { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 20px; }
 .lp-a .hero h1 { max-width: 880px; }
 .lp-a .get { align-items: center; width: 100%; }

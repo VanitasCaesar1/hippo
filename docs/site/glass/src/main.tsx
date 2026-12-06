@@ -13,6 +13,8 @@
 //   badge   one short word in glass
 //   faq     questions: <details> become glass tiles that part to open
 //
+// And the hero's dotted ground becomes a pond (pond.ts).
+//
 // The components are Liquid Glass (src/components/liquid-glass, MIT, copied
 // verbatim from github.com/bilalgursen/liquid-glass; see LICENSE there).
 
@@ -21,6 +23,7 @@ import './glass.css'
 import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import { startPond } from './pond'
 import { Cards, Copy, Cta, Faq, GlassBadge, GlassToaster, Install, Links, Nav, type Link, type Method } from './islands'
 
 const links = (root: Element): Link[] =>
@@ -38,6 +41,8 @@ function mount(el: Element, node: ReactNode) {
 }
 
 function start() {
+  const hero = document.querySelector<HTMLElement>('.hero')
+  if (hero) startPond(hero)
   for (const el of document.querySelectorAll('[data-glass]')) {
     const kind = el.getAttribute('data-glass')
     if (kind === 'nav' || kind === 'cta') {
