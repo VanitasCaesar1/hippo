@@ -34,21 +34,37 @@ The text lives in `ROADMAP.md` at the root of the repository, and the docs site 
 - The desktop app, Hippo.app: macOS only, a release download (`hippo app install`, ad-hoc signed, not notarised) or built from source, early, and checked on synthetic data.
 - The community feed server (`crates/hippo-feed`): built and tested locally, not deployed. See [`docs/feed-local.md`](https://github.com/VanitasCaesar1/hippo/blob/main/docs/feed-local.md).
 
+## Next: 1.0
+
+1.0 is designed and in review, not built. [The design](https://github.com/VanitasCaesar1/hippo/blob/main/docs/designs/hippo-1.0.md) makes hippo the memory of one person's coding agents, across every profile, agent and repository, and says how each goal is measured. Each stage below gets its own design, reviewed before its code. Teams and a hub come after 1.0, in 1.x.
+
+1. **Every session gets its memory.** Every hook run logged, `hippo doctor --coverage` reporting how many sessions got their start block, hooks for every profile, and each session resolved to its repository. The target is 99% over any 14 days.
+2. **A repeats audit.** A hand-labelled check that `hippo stats repeats` counts real repeats, then its first reading, before anything else is built on it.
+3. **One memory per person.** One `$HIPPO_HOME` for every profile and agent, with repositories as scopes; today's separate homes merged, with a dry run and an undo.
+4. **Rules that don't pile up.** A rule a second model confirms, backed by your own words in three sessions and naming nothing safety-related, is kept without waiting, shown in a daily digest with its undo. Every other rule waits for you.
+5. **The first ten minutes.** One command from install to the first kept rule, drafted from the history already on the machine.
+6. **Cuts.** The community feed, `hippo view` and the site's live demo go; packs and the registry are frozen.
+7. **Backup and restore.** An encrypted backup in the restic format, in a folder or a bucket you own, with a recovery key you keep; `hippo forget` that reaches the backup; a restore drill in CI.
+8. **Speed.** A measured baseline and budgets that CI holds.
+9. **Memory beyond corrections.** Facts, decisions and open work, each with its own gate; nightly upkeep that finds duplicates, contradictions and facts the code has outgrown; proposed fixes to `CLAUDE.md`, `AGENTS.md` and the agents' own memory, which only you apply.
+10. **A new desktop app.** Replacing Hippo.app with a smaller app on Rune, signed and notarised ([design](https://github.com/VanitasCaesar1/hippo/blob/main/docs/designs/desktop.md)).
+11. **The second reading.** Whether repeats went down, published either way.
+
 ## Planned
 
 - **The guard's `ask` and `block`.** Once `hippo guard test` counts on real history show which defaults are quiet enough; then `unknown-egress` and `command-from-fetched` ([design](https://github.com/VanitasCaesar1/hippo/blob/main/docs/designs/guard.md#rollout)).
-- **The shared Inbox in Hippo.app,** with who saw and who decided, and the Share dialog.
+- **The shared Inbox in Hippo.app,** with who saw and who decided, and the Share dialog. 1.0 replaces Hippo.app, and sharing comes back with teams in 1.x.
 - **`[secrets]` references** and the guard's secrets rules ([design](https://github.com/VanitasCaesar1/hippo/blob/main/docs/designs/secrets.md#rollout)).
 - **More runner presets.** Codex, Muse and OpenCode as checked `command` recipes, then presets; a reviewer on another vendor ([design](https://github.com/VanitasCaesar1/hippo/blob/main/docs/designs/runners.md#rollout)).
 - **The org brain.** One brain for an organisation's people and agents: team and shared brains on a hub, plans that reach running sessions, shared files in an S3-compatible bucket, and access between teams by request. For use inside the maintainer's own organisation first; not released ([design](https://github.com/VanitasCaesar1/hippo/blob/main/docs/designs/org-brain.md)).
 
 - **Checking the Cursor and Gemini CLI adapters on real sessions.** Cursor's transcripts were confirmed by their structure only, and Gemini CLI's format comes from its source; both need a run against real history, as Codex's hooks had.
 - **History from more agents.** Windsurf, Zed and other MCP clients use hippo's tools but their own sessions are not read. An adapter needs a redaction test before it lands.
-- **Measuring whether dreaming helps.** `hippo eval` measures a small invented set. It does not show whether the nightly pass makes an agent's work better on real notes. I want a measurement that does, before claiming it.
+- **Measuring whether dreaming helps.** `hippo eval` measures a small invented set. It does not show whether the nightly pass makes an agent's work better on real notes. I want a measurement that does, before claiming it. 1.0's repeats audit and its two readings are the first step.
 - **Packs by other authors.** The registry takes outside entries today ([`registry/README.md`](https://github.com/VanitasCaesar1/hippo/blob/main/registry/README.md)). None exists yet.
-- **Deploying the community feed.** The server is built and tested locally. Nothing is hosted.
-- **Signed and notarised macOS builds.** Neither the release binaries nor Hippo.app are signed with a Developer ID or notarised. The app is signed ad hoc: `hippo app install` fetches it with curl, so it opens; a copy downloaded in a browser needs Open Anyway in System Settings once.
-- **Hippo.app beyond synthetic data.** The app is checked on synthetic data only. The next step is using it day to day and fixing what that shows, before calling it more than early.
+- **The community feed.** The server is built and tested locally. Nothing is hosted, and 1.0 plans to remove it.
+- **Signed and notarised macOS builds.** Planned for 1.0's new app. Today neither the release binaries nor Hippo.app are signed with a Developer ID or notarised. The app is signed ad hoc: `hippo app install` fetches it with curl, so it opens; a copy downloaded in a browser needs Open Anyway in System Settings once.
+- **Hippo.app beyond synthetic data.** The app is checked on synthetic data only. 1.0 replaces it with a new app, designed around setup, a dashboard, memory search and settings.
 
 ## Ideas
 

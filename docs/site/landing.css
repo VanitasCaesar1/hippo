@@ -419,3 +419,79 @@ html:has(.lp) { height: auto; scroll-behavior: smooth; }
 .features-l .t-small { font-size: 14.5px; line-height: 1.5; }
 @media (min-width: 700px) { .features-l { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1000px) { .features-l { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ---------- next: hippo 1.0 ----------
+   The one section in the look 1.0's app is designed in (docs/designs/desktop.md,
+   "Graphite glass"): tiles of tinted glass on a warm graphite ground, lime the
+   only accent. Glass is drawn, not blurred: a gradient fill, a 1px highlight
+   along the top edge, a soft border and a shadow. The rest of the page keeps
+   today's flat kit until the new app ships. */
+.next {
+  --n-ground: #121211; --n-pool: #1A1A18; --n-lime-pool: rgba(200, 240, 49, .07);
+  --n-glass-1: rgba(255, 255, 255, .075); --n-glass-2: rgba(255, 255, 255, .03);
+  --n-raised-1: rgba(255, 255, 255, .11); --n-raised-2: rgba(255, 255, 255, .05);
+  --n-edge: rgba(255, 255, 255, .09); --n-edge2: rgba(255, 255, 255, .16); --n-hi: rgba(255, 255, 255, .07);
+  --n-shadow: 0 18px 40px rgba(0, 0, 0, .38);
+  --n-text: #EDEDED; --n-muted: #A1A1A1; --n-faint: #929290;
+}
+:root[data-theme="light"] .next {
+  --n-ground: #E9E8E4; --n-pool: #F2F1EE; --n-lime-pool: rgba(200, 240, 49, .16);
+  --n-glass-1: rgba(255, 255, 255, .86); --n-glass-2: rgba(255, 255, 255, .62);
+  --n-raised-1: rgba(255, 255, 255, .98); --n-raised-2: rgba(255, 255, 255, .8);
+  --n-edge: rgba(0, 0, 0, .07); --n-edge2: rgba(0, 0, 0, .14); --n-hi: rgba(255, 255, 255, .9);
+  --n-shadow: 0 14px 32px rgba(0, 0, 0, .1);
+  --n-text: #141413; --n-muted: #55554F; --n-faint: #6E6E68;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .next {
+    --n-ground: #E9E8E4; --n-pool: #F2F1EE; --n-lime-pool: rgba(200, 240, 49, .16);
+    --n-glass-1: rgba(255, 255, 255, .86); --n-glass-2: rgba(255, 255, 255, .62);
+    --n-raised-1: rgba(255, 255, 255, .98); --n-raised-2: rgba(255, 255, 255, .8);
+    --n-edge: rgba(0, 0, 0, .07); --n-edge2: rgba(0, 0, 0, .14); --n-hi: rgba(255, 255, 255, .9);
+    --n-shadow: 0 14px 32px rgba(0, 0, 0, .1);
+    --n-text: #141413; --n-muted: #55554F; --n-faint: #6E6E68;
+  }
+}
+.next-in {
+  display: grid; gap: 28px; padding: 28px 20px; border-radius: 28px; color: var(--n-text);
+  background:
+    radial-gradient(60% 50% at 0% 0%, var(--n-lime-pool), transparent 70%),
+    radial-gradient(50% 60% at 100% 100%, var(--n-pool), transparent 70%),
+    var(--n-ground);
+  box-shadow: inset 0 0 0 1px var(--n-edge);
+}
+@media (min-width: 760px) { .next-in { padding: 44px 40px; } }
+.next .lead { color: var(--n-muted); }
+.next .lead a { color: var(--n-text); }
+.next code { background: var(--n-raised-2); color: var(--n-text); }
+.next-say { display: flex; flex-direction: column; align-items: flex-start; }
+
+/* related links in one glass capsule, split by hairlines: the button group of
+   desktop.md, with links, so each is its own tab stop */
+.capsule { display: inline-flex; flex-wrap: nowrap; max-width: 100%; margin-top: 22px; padding: 4px; border-radius: 999px;
+  background: linear-gradient(to bottom, var(--n-raised-1), var(--n-raised-2));
+  box-shadow: inset 0 1px 0 var(--n-hi), inset 0 0 0 1px var(--n-edge2), var(--n-shadow); }
+.lp .capsule a { display: inline-flex; white-space: nowrap; align-items: center; height: 36px; padding: 0 16px; border-radius: 999px;
+  font: 600 14px/1 var(--sans); color: var(--n-text); text-decoration: none; position: relative; }
+.capsule a + a::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background: var(--n-edge2); }
+.capsule a.go + a::before { display: none; }
+.lp .capsule a:hover { background: var(--n-glass-1); }
+.lp .capsule a.go { background: #C8F031; color: #0F1400; }
+.capsule a:focus-visible { outline: 2px solid var(--n-text); outline-offset: 2px; }
+
+.glass-w { border: 0; border-radius: 22px; background: var(--n-ground); box-shadow: inset 0 0 0 1px var(--n-edge2), var(--n-shadow); }
+.glass-w figcaption { padding: 10px 16px 12px; font: 400 13px/1.4 var(--sans); color: var(--n-faint); }
+
+.next-l { display: grid; gap: 14px; }
+.glass { padding: 18px; border-radius: 22px; display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  background: linear-gradient(to bottom, var(--n-glass-1), var(--n-glass-2));
+  box-shadow: inset 0 1px 0 var(--n-hi), inset 0 0 0 1px var(--n-edge), var(--n-shadow); }
+.glass .t-title { color: var(--n-text); font-size: 16px; }
+.glass .t-small { color: var(--n-muted); font-size: 14.5px; line-height: 1.5; }
+@media (min-width: 700px) { .next-l { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1000px) {
+  .next-in { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); align-items: center; column-gap: 48px; }
+  .next-l { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* a small phone: the two links still fit on one line */
+@media (max-width: 380px) { .next-in { padding: 24px 16px; } .lp .capsule a { padding: 0 12px; font-size: 13.5px; } }
