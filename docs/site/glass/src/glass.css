@@ -1,0 +1,6 @@
+/* Tailwind for the Liquid Glass components: theme and utilities only. Its
+   reset (preflight) is left out, so it changes nothing else on the page. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "./";

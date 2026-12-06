@@ -1,0 +1,21 @@
+{
+  "name": "hippo-site-glass",
+  "private": true,
+  "type": "module",
+  "description": "The landing page's Liquid Glass components (MIT, src/components/liquid-glass), built into dist/glass.js and dist/glass.css.",
+  "scripts": {
+    "build": "vite build && node csp.mjs"
+  },
+  "dependencies": {
+    "@ui-sdk/core": "0.1.0-beta.13",
+    "@ui-sdk/react": "0.1.0-beta.13",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@vitejs/plugin-react": "6.3.1",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.1"
+  }
+}
