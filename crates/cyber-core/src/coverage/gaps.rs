@@ -31,6 +31,7 @@ pub(super) fn open_gaps(
     dirs: &AgentDirs,
 ) -> Vec<Open> {
     let status: Vec<StatusRow> = ctx.rows.iter().filter_map(Row::status).collect();
+    let declined = hooks::declined_agents(&cfg.home, &status);
     let session_free: HashMap<String, HookGap> = hooks::fallback_gaps(&status, cfg, dirs)
         .into_iter()
         .map(|g| (g.row.clone(), g))
@@ -44,6 +45,7 @@ pub(super) fn open_gaps(
             state,
             RowState::Off | RowState::Excluded | RowState::NotAProfile
         ) || row.agent == RowAgent::Cursor
+            || declined.contains(&row.agent)
         {
             continue;
         }

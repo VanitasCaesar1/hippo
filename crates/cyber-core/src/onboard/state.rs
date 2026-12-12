@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
+use crate::hooks::RowAgent;
 
 pub const FILE_NAME: &str = "onboard-state.json";
 
@@ -78,6 +79,8 @@ struct Record {
     skipped: bool,
     #[serde(default)]
     done: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    declined: Vec<RowAgent>,
 }
 
 pub fn path(home: &Path) -> PathBuf {
@@ -112,6 +115,14 @@ pub fn status(home: &Path) -> Result<Status> {
     })
 }
 
+fn declined_in(home: &Path) -> Result<Vec<RowAgent>> {
+    Ok(load(home)?.map(|r| r.declined).unwrap_or_default())
+}
+
+pub fn declined(home: &Path) -> Vec<RowAgent> {
+    declined_in(home).unwrap_or_default()
+}
+
 pub fn reach(home: &Path, step: Step) -> Result<()> {
     save(
         home,
@@ -119,6 +130,19 @@ pub fn reach(home: &Path, step: Step) -> Result<()> {
             step,
             skipped: false,
             done: false,
+            declined: declined_in(home)?,
+        },
+    )
+}
+
+pub(crate) fn reach_declining(home: &Path, step: Step, declined: &[RowAgent]) -> Result<()> {
+    save(
+        home,
+        &Record {
+            step,
+            skipped: false,
+            done: false,
+            declined: declined.to_vec(),
         },
     )
 }
@@ -130,6 +154,7 @@ pub fn finish(home: &Path) -> Result<()> {
             step: Step::Schedule,
             skipped: false,
             done: true,
+            declined: declined_in(home)?,
         },
     )
 }
@@ -141,6 +166,7 @@ pub fn skip(home: &Path, reached: Step) -> Result<()> {
             step: reached,
             skipped: true,
             done: false,
+            declined: declined_in(home)?,
         },
     )?;
     super::scratch::cleanup(home).map(|_| ())

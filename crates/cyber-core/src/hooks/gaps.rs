@@ -115,14 +115,31 @@ pub fn gap_texts(
     }
 }
 
+pub fn declined_agents(home: &Path, rows: &[StatusRow]) -> Vec<RowAgent> {
+    crate::onboard::declined(home)
+        .into_iter()
+        .filter(|agent| {
+            !rows.iter().any(|r| {
+                r.agent == *agent
+                    && matches!(
+                        r.state,
+                        RowState::Installed | RowState::RulesOnly | RowState::Plugin
+                    )
+            })
+        })
+        .collect()
+}
+
 pub fn fallback_gaps(rows: &[StatusRow], cfg: &Config, dirs: &AgentDirs) -> Vec<HookGap> {
     let user_home = dirs.user_home.as_deref();
+    let declined = declined_agents(&cfg.home, rows);
     let mut out = Vec::new();
     for row in rows {
         if !matches!(
             row.agent,
             RowAgent::ClaudeCode | RowAgent::Codex | RowAgent::Gemini
-        ) {
+        ) || declined.contains(&row.agent)
+        {
             continue;
         }
         let found = transcript_folder(row.agent, found_dir(row), dirs);
@@ -295,6 +312,47 @@ mod tests {
             row(RowAgent::Codex, "/x/codex", RowState::Off),
         ];
         assert!(gaps(&rows).is_empty());
+    }
+
+    fn declined(agents: &[&str]) -> (tempfile::TempDir, Config) {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("cyber");
+        std::fs::create_dir_all(&home).unwrap();
+        let list: Vec<String> = agents.iter().map(|a| format!("\"{a}\"")).collect();
+        std::fs::write(
+            home.join("onboard-state.json"),
+            format!(
+                "{{\"step\": \"schedule\", \"skipped\": false, \"done\": false, \"declined\": [{}]}}\n",
+                list.join(", ")
+            ),
+        )
+        .unwrap();
+        let cfg = Config::defaults_in(&home);
+        (tmp, cfg)
+    }
+
+    #[test]
+    fn a_declined_agent_opens_no_fallback_gap_and_the_others_still_do() {
+        let (_tmp, cfg) = declined(&["codex"]);
+        let codex = on(row(RowAgent::Codex, "/u/.codex", RowState::Missing));
+        let broken = row(RowAgent::ClaudeCode, "/x/.claude", RowState::Broken);
+        let rows = [codex, broken];
+        let got = fallback_gaps(&rows, &cfg, &dirs());
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].agent, RowAgent::ClaudeCode);
+        assert_eq!(gaps(&rows).len(), 2);
+    }
+
+    #[test]
+    fn a_declined_agent_whose_hooks_are_installed_counts_as_hooked_again() {
+        let (_tmp, cfg) = declined(&["claude-code", "codex"]);
+        let hooked = row(RowAgent::ClaudeCode, "/x/.claude", RowState::Installed);
+        let missing = on(row(RowAgent::Codex, "/u/.codex", RowState::Missing));
+        let rows = [hooked, missing];
+        assert_eq!(declined_agents(&cfg.home, &rows), [RowAgent::Codex]);
+        let got = fallback_gaps(&rows, &cfg, &dirs());
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].agent, RowAgent::ClaudeCode);
     }
 
     #[test]

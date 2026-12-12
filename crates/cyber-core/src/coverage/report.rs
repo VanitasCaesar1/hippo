@@ -61,6 +61,7 @@ pub fn report(
     now: OffsetDateTime,
 ) -> Coverage {
     let mut ctx = context(rollup, index, home, dirs, rows, installed, cfg, window, now);
+    let declined = hooks::declined_agents(home, rows);
 
     let mut total = Tally::default();
     let mut automated = Tally::default();
@@ -94,6 +95,9 @@ pub fn report(
                 continue;
             }
             Kind::Eligible | Kind::Automated => {}
+        }
+        if agent_of(&session.tool).is_some_and(|agent| declined.contains(&agent)) {
+            continue;
         }
         let done = classify(&ctx, session);
         let (covered, miss) = match done.outcome {

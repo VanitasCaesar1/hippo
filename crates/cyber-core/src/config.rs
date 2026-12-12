@@ -122,8 +122,10 @@ fn default_ingest_interval_minutes() -> u64 {
     10
 }
 
+pub const DREAM_AT: &str = "03:30";
+
 fn default_dream_at() -> String {
-    "03:30".into()
+    DREAM_AT.into()
 }
 
 impl Config {

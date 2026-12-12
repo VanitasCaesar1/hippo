@@ -51,7 +51,7 @@ impl Drop for Gate {
 
 pub(super) struct Env {
     _tmp: tempfile::TempDir,
-    user: PathBuf,
+    pub(super) user: PathBuf,
     pub(super) home: PathBuf,
     pub(super) cfg: Config,
     _gate: Gate,

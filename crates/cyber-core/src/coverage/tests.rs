@@ -1809,3 +1809,112 @@ fn the_reasons_are_taken_in_the_order_of_the_ladder() {
     assert_eq!(miss(&cov, "noconfig-first").reason, Reason::NotConfigured);
     assert_eq!(miss(&cov, "rules-first").reason, Reason::RulesOnly);
 }
+
+fn decline(w: &World, agents: &[&str]) {
+    let list: Vec<String> = agents.iter().map(|a| format!("\"{a}\"")).collect();
+    fs::create_dir_all(&w.home).unwrap();
+    fs::write(
+        w.home.join("onboard-state.json"),
+        format!(
+            "{{\"step\": \"schedule\", \"skipped\": false, \"done\": false, \"declined\": [{}]}}\n",
+            list.join(", ")
+        ),
+    )
+    .unwrap();
+}
+
+fn two_agents() -> World {
+    let mut w = world();
+    let dir = w.claude_row(".claude", RowState::Installed);
+    w.codex_row(RowState::Missing);
+    w.open_window(days(5));
+    for i in 0..4 {
+        let id = format!("c{i}");
+        let ts = ago(days(1) + i);
+        w.claude(&id, &dir, ts);
+        w.deliver("claude-code", &id, ts);
+    }
+    for i in 0..3 {
+        w.codex(&format!("x{i}"), None, ago(days(1) + i));
+    }
+    w
+}
+
+#[test]
+fn an_agent_with_no_hook_that_the_person_did_not_decline_counts_as_missed() {
+    let w = two_agents();
+    let cov = w.report();
+    assert_eq!((cov.eligible, cov.covered), (7, 4));
+    assert_eq!(cov.misses.len(), 3);
+    assert_eq!(cov.by_agent.len(), 2);
+}
+
+#[test]
+fn a_declined_agent_is_neither_covered_nor_missed() {
+    let w = two_agents();
+    decline(&w, &["codex"]);
+    let cov = w.report();
+    assert_eq!((cov.eligible, cov.covered), (4, 4));
+    assert_eq!(cov.rate, Some(1.0));
+    assert!(cov.misses.is_empty());
+    assert_eq!(cov.by_agent.len(), 1);
+    assert_eq!(cov.by_agent[0].name, "claude-code");
+    assert!(cov.open.iter().all(|g| g.agent != RowAgent::Codex));
+    let codex = cov
+        .rows
+        .iter()
+        .find(|r| r.agent == RowAgent::Codex)
+        .unwrap();
+    assert_eq!((codex.eligible, codex.covered), (Some(0), Some(0)));
+}
+
+#[test]
+fn a_declined_agent_whose_hooks_are_installed_still_counts() {
+    let mut w = two_agents();
+    w.rows
+        .iter_mut()
+        .find(|r| r.agent == RowAgent::Codex)
+        .unwrap()
+        .state = RowState::Installed;
+    decline(&w, &["codex"]);
+    let cov = w.report();
+    assert_eq!(cov.eligible, 7);
+}
+
+#[test]
+fn declining_does_not_hide_the_gaps_of_the_agents_that_were_kept() {
+    let mut w = world();
+    let dir = w.claude_row(".claude", RowState::Installed);
+    w.codex_row(RowState::Missing);
+    w.open_window(days(5));
+    for i in 0..10 {
+        let id = format!("s{i}");
+        w.claude(&id, &dir, ago(days(2) - i));
+    }
+    decline(&w, &["codex"]);
+    let cov = w.report();
+    assert_eq!((cov.eligible, cov.covered), (10, 0));
+    assert!(cov.open.iter().any(|g| g.agent == RowAgent::ClaudeCode));
+}
+
+#[test]
+fn a_declined_agent_opens_no_gap_when_nothing_is_measured() {
+    let mut w = world();
+    w.claude_row(".claude", RowState::Broken);
+    w.codex_row(RowState::Missing);
+    w.rows
+        .iter_mut()
+        .find(|r| r.agent == RowAgent::Codex)
+        .unwrap()
+        .on_at = Some(ago(10));
+    let with = |w: &World| {
+        let gaps = hooks::fallback_gaps(&w.rows, &w.cfg, &w.dirs);
+        Coverage::unmeasured(Duration::days(14), &w.rows, &gaps)
+    };
+    assert_eq!(with(&w).open.len(), 2);
+    decline(&w, &["codex"]);
+    let cov = with(&w);
+    assert_eq!(cov.open.len(), 1);
+    assert_eq!(cov.open[0].agent, RowAgent::ClaudeCode);
+    assert_eq!(cov.rows.len(), 2);
+}

@@ -165,7 +165,15 @@ fn remove(dir: &Path) -> Result<()> {
 }
 
 fn write_excluded(home: &Path, excluded: &[PathBuf]) -> Result<()> {
-    if excluded.is_empty() {
+    let ops: Vec<settings::Op> = excluded
+        .iter()
+        .map(|dir| settings::Op::Add(dir.to_string_lossy().into_owned()))
+        .collect();
+    edit_config(home, "exclude_roots", &ops)
+}
+
+pub(crate) fn edit_config(home: &Path, key: &str, ops: &[settings::Op]) -> Result<()> {
+    if ops.is_empty() {
         return Ok(());
     }
     fs::create_dir_all(home).map_err(|e| Error::io_at(home, e))?;
@@ -177,15 +185,8 @@ fn write_excluded(home: &Path, excluded: &[PathBuf]) -> Result<()> {
     };
     let mut text = read.clone();
     let mut last = None;
-    for dir in excluded {
-        let plan = settings::plan_text(
-            settings::File::Config,
-            &path,
-            &text,
-            "exclude_roots",
-            &settings::Op::Add(dir.to_string_lossy().into_owned()),
-            None,
-        )?;
+    for op in ops {
+        let plan = settings::plan_text(settings::File::Config, &path, &text, key, op, None)?;
         text.clone_from(&plan.text);
         last = Some(plan);
     }
