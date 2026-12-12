@@ -38,15 +38,15 @@ fn home_with_history() -> tempfile::TempDir {
 }
 
 #[test]
-fn cyber_alone_before_setup_offers_to_index_and_writes_nothing() {
+fn cyber_alone_before_setup_lists_what_it_found_and_writes_nothing() {
     let home = home_with_history();
     let out = cyber(home.path(), &[]);
     let said = text(&out);
     assert_eq!(out.status.code(), Some(0), "{said}");
-    assert!(said.contains("~/.claude/projects 1 files"), "{said}");
-    assert!(said.contains("nothing is sent anywhere"), "{said}");
-    assert!(said.contains("cyber start --yes"), "{said}");
-    assert!(!home.path().join(".cyber/config.toml").exists());
+    assert!(said.contains("Claude Code  1 session"), "{said}");
+    assert!(said.contains("~/.claude/projects"), "{said}");
+    assert!(said.contains("cyber --yes"), "{said}");
+    assert!(!home.path().join(".cyber").exists());
 }
 
 #[test]

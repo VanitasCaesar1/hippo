@@ -8,13 +8,13 @@ This page takes you from an installed `cyber` to a working setup. The first step
 cyber
 ```
 
-With no setup yet, `cyber` finds the history your agents left on this machine (Claude Code, Codex, DeepSeek Harness, OpenCode, Muse Code, Command Code, Cursor and Gemini CLI), shows what it found, and asks `Index it now? [Y/n]`. Answer yes. Nothing is sent anywhere, and no notes folder is needed. In a script, or with no terminal, use:
+With no setup yet, `cyber` finds the history your agents left on this machine (Claude Code, Codex, DeepSeek Harness, OpenCode, Muse Code, Command Code, Cursor and Gemini CLI), shows what it found, and takes you through seven steps: indexing it, drafting first rules from your corrections, keeping the ones you agree with, installing hooks and scheduling a nightly job. You pick at each step, and nothing leaves your machine before you say yes to drafting, which uses your own model command. In a script, or with no terminal, take the defaults (history indexed, hooks installed, the night job at 03:30, no drafting) with `cyber --yes`, or index only with:
 
 ```sh
 cyber start --yes
 ```
 
-Cyber writes `config.toml` in your home (`cyber doctor` shows where it is; `CYBER_HOME` moves it), indexes the transcripts, and shows the last active day: its sessions, merged pull requests and corrections, then `Try next` with two or three commands that fit your data. Add another folder of transcripts with `cyber start --yes --add-root ~/.claude-work`. To see what is on the machine before indexing, run `cyber detect`.
+`cyber start` writes `config.toml` in your home (`cyber doctor` shows where it is; `CYBER_HOME` moves it), indexes the transcripts, and shows the last active day: its sessions, merged pull requests and corrections, then `Try next` with two or three commands that fit your data. Add another folder of transcripts with `cyber start --yes --add-root ~/.claude-work`. To see what is on the machine before indexing, run `cyber detect`.
 
 Cyber reads Claude Code and Codex transcripts, DeepSeek Harness (dsh) session logs, OpenCode's database, Muse Code session logs, Command Code sessions, Cursor agent transcripts and Gemini CLI sessions. Any other agent that speaks MCP can still use Cyber's notes and search through [`cyber mcp`](mcp.md).
 

@@ -114,9 +114,9 @@ cat "$root/fixtures/opencode/schema.sql" "$root/fixtures/opencode/sessions.sql" 
 
 # Before setup: one command, and every other command says how to start.
 run "$home" 02-cyber-before-setup 0
-has "Looking for agent history" "nothing is sent anywhere" "cyber start --yes"
-has "~/.dsh/sessions 5 files"
-has "~/.local/share/opencode 7 sessions"
+has "Found on this machine" "cyber --yes" "Drafting rules sends redacted turns to your own model"
+has "DeepSeek Harness  5 sessions" "~/.dsh/sessions"
+has "OpenCode  7 sessions" "~/.local/share/opencode"
 [ ! -e "$home/.cyber/config.toml" ] || fail "cyber alone wrote config.toml without a yes"
 
 run "$home" 03-help 0 --help

@@ -70,6 +70,19 @@ fn job_binary() -> Result<PathBuf> {
 }
 
 fn install(only: Option<JobName>) -> Result<ExitCode> {
+    if only.is_none() && Config::load()?.workspace.is_none() {
+        println!("no notes folder yet: installing the ingest job only; run cyber schedule install again after choosing one");
+    }
+    for path in install_jobs(only)? {
+        println!("installed {}", path.display());
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+pub fn install_jobs(only: Option<JobName>) -> Result<Vec<PathBuf>> {
+    if !cfg!(target_os = "macos") {
+        return Ok(Vec::new());
+    }
     let config = Config::load()?;
     let exe = job_binary()?;
     let agents = launch_agents()?;
@@ -84,11 +97,9 @@ fn install(only: Option<JobName>) -> Result<ExitCode> {
         (Some(JobName::Dream), true) => vec![dream],
         (Some(JobName::Dream), false) => bail!("no notes folder yet: dreaming needs one"),
         (None, true) => vec![ingest, dream],
-        (None, false) => {
-            println!("no notes folder yet: installing the ingest job only; run cyber schedule install again after choosing one");
-            vec![ingest]
-        }
+        (None, false) => vec![ingest],
     };
+    let mut written = Vec::new();
     for job in chosen {
         let path = agents.join(format!("{}.plist", job.label));
         fs::write(&path, job.plist())
@@ -98,9 +109,9 @@ fn install(only: Option<JobName>) -> Result<ExitCode> {
         if !status.success() {
             bail!("launchctl bootstrap {} failed: {status}", path.display());
         }
-        println!("installed {}", path.display());
+        written.push(path);
     }
-    Ok(ExitCode::SUCCESS)
+    Ok(written)
 }
 
 fn uninstall(only: Option<JobName>) -> Result<ExitCode> {

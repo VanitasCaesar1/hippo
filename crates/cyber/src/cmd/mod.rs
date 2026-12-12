@@ -20,6 +20,7 @@ pub mod lessons;
 pub mod loadout;
 pub mod log;
 pub mod mcp;
+pub mod onboard;
 pub mod packs;
 pub mod recall;
 pub mod revert;

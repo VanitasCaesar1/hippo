@@ -1,8 +1,8 @@
 # Commands
 
-`cyber` has 39 commands, in the groups `cyber --help` shows. Run `cyber <command> --help` for the same flags in short form.
+`cyber` has 40 commands, in the groups `cyber --help` shows. Run `cyber <command> --help` for the same flags in short form.
 
-Run `cyber` with no arguments first. With no `config.toml` it prints what `cyber detect` finds and offers to index that history (history only, no notes folder, nothing sent anywhere). On a terminal it asks `Index it now? [Y/n]`; with no terminal it prints `run cyber start --yes to index it` and exits 0. Once Cyber is set up, `cyber` on its own runs an incremental ingest when the last one is older than `ingest_interval_minutes`, then shows the last active day: its sessions, merged pull requests, corrections, and two or three commands to try next.
+Run `cyber` with no arguments first. On a machine that is not set up it runs the first run, seven steps: install, detect, index, draft, keep, deliver and schedule ([`cyber`](#cyber-with-no-arguments) says what each asks). Once Cyber is set up, `cyber` on its own runs an incremental ingest when the last one is older than `ingest_interval_minutes`, then shows the last active day: its sessions, merged pull requests, corrections, and two or three commands to try next.
 
 Commands read `config.toml` in your home (`cyber doctor` shows where it is; `CYBER_HOME` moves it) and work on the one workspace named there, never on the current directory. Before setup they print `cyber is not set up yet` and exit 1, naming `cyber` as the way to start. The exceptions are `detect`, `start`, `eval` without `--with-model`, `packs check`, `packs test`, `schedule uninstall` and `schedule status`, which read no configuration (`init` writes it). A history-only setup has no workspace; commands that need notes say so.
 
@@ -12,7 +12,7 @@ Unless a command says otherwise, an error prints to stderr and the exit code is 
 
 | Command | What it does |
 |---|---|
-| `cyber` | On its own: find your agents' history and index it; once set up, show the last active day |
+| `cyber` | On its own: set up in seven steps (history, first rules, hooks, nightly job); once set up, show the last active day |
 | [`start`](#cyber-start) | Find your agents' history and index it (history only) |
 | [`setup`](#cyber-setup) | Set Cyber up: notes folder, every agent's hooks, the first index; prints the steps, runs them with `--yes` |
 | [`detect`](#cyber-detect) | List the agent history on this machine, before anything is indexed |
@@ -77,6 +77,53 @@ Unless a command says otherwise, an error prints to stderr and the exit code is 
 | [`hook`](#cyber-hook) | Run by an agent's hook; writes the hook log |
 | [`session`](#cyber-session) | Start or end a declared session |
 | [`log`](#cyber-log) | Write the session log |
+| [`onboard`](#cyber-onboard) | The first run one step at a time as JSON lines, the face the desktop app drives |
+
+## cyber with no arguments
+
+```text
+cyber [--yes [--draft]]
+```
+
+On a machine that is not set up, or whose first run was left unfinished, `cyber` runs the first run. It saves the step it reached in `onboard-state.json`, so a run that stops for any reason, a closed terminal included, continues at that step the next time. On a set-up machine it prints the day, as above.
+
+| Step | What it does | What leaves the machine |
+|---|---|---|
+| 1. Install | Prints the version and the path of this binary, and records the path in `bin-path`. | Nothing |
+| 2. Detect | Lists each agent with its sessions, date span and folders, all ticked. You press Enter to read the ticked ones, type a number to tick or untick one, or `q` to leave. Reading starts while you answer, newest sessions first, into scratch folders under your home. | Nothing |
+| 3. Index | Commits the ticked agents' history to the index, records the unticked agents' folders in `exclude_roots` so the nightly read leaves them out too, and prints the corrections it found: the total in 30 days and the three you repeated most. | Nothing |
+| 4. Draft | Asks first: it names your own model command and the number of calls it would take. Each draft prints with the reviewer's verdict. | Redacted turns, to your own model provider, after a yes |
+| 5. Keep | Shows each rule with its evidence: keep, edit, dismiss, or leave the rest for later. In the first run you choose each rule yourself. | Nothing |
+| 6. Deliver | Lists the files each agent's hooks would write, ticks every agent, and installs the ones you confirm. It then prints the start block the next session will get. An agent left unticked is recorded as declined. | Nothing |
+| 7. Schedule | Asks to run every night at 03:30, or at a time you type. It indexes every 10 minutes and runs the night pass at that time. Without a notes folder it installs the indexing only. | Nothing |
+
+Without a terminal on standard input, `cyber` asks nothing: it prints what it found and the two ways to go on, and writes nothing. `--yes` takes every default: every agent's history, every agent's hooks, the night pass at 03:30. It still never drafts, because drafting sends your history to a model: `--yes --draft` drafts too, and leaves each rule it drafted waiting for you in `cyber lessons`. With no model command on `PATH` the run stops after step 3 and names the programs it looked for and `cyber runners add`. A run you left with `q` is recorded as skipped, and the next `cyber` offers to pick it up where it stopped; `--yes` does so without asking. [`cyber setup`](#cyber-setup) is unchanged.
+
+## cyber onboard
+
+```text
+cyber onboard status | detect | read | draft | keep | deliver | schedule | preview | skip
+```
+
+The first run one step at a time, for a program to drive, the way the desktop app does. It runs the same code as `cyber` with no arguments. Every subcommand prints one JSON object per line on standard output, and the last line is `{"event":"end",…}`, or `{"event":"error","message":…}` with exit code 1. Standard output holds nothing else.
+
+| Subcommand | Prints | Reads on standard input |
+|---|---|---|
+| `status` | One `status` line: `state` (`not_started`, `in_progress`, `skipped` or `done`), `step`, `resume_at`, `declined` and `set_up`. Writes nothing. | |
+| `detect` | One `detect` line: `agents` (each with `tool`, `sessions`, `bytes`, `newest`, `oldest` and its `dirs`: `path`, `display`, `profile`, `files`, `bytes`, `newest`, `oldest`, `excluded`, `protected`), `sessions`, `bytes`, `looked_in`, `oldest`, `newest` and the `index` path. Writes nothing. | |
+| `read` | The scratch read and the index read as they happen: `count` lines (`files_done`, `files_total`, `sessions`, `corrections`, `reached`), then `confirmed` and `thirty_days` (`corrections` and the `top` three repeated corrections), then `end` with `outcome` `committed` or `abandoned`. | `{"confirm": [folders]}` commits those agents' folders and leaves the rest out; `{"abandon": true}`, or a closed standard input, deletes every scratch part. |
+| `draft --estimate` | One `estimate` line: the `groups` to draft from, the `calls`, the model `command`, `unmatched` and a `model` object (`found`, `looked_for`). | |
+| `draft --calls <n>` | `drafted`, `verdict`, `no_rule` and `failed` lines as the calls finish, then `end` with `confirmed`, `rejected`, `no_rule`, `waiting`, `calls`, `failed` and `stopped`. Refused unless `n` equals the current estimate's calls; exits 1 when a call failed. | `{"stop": true}` stops after the call in flight. |
+| `keep --list` | One `queue` line with the rules waiting. | |
+| `keep <id> --keep`, `--edit <title> <rule>`, `--dismiss` | One `decided` line (`id`, `kept`, `edited`, `note`, `receipt`, `waiting`). When the last rule is decided the first run moves on to Deliver. | |
+| `keep --leave` | Nothing but `end`: goes on to Deliver with the rules still waiting. | |
+| `deliver --plan` | One `plan` line: each `agent` with its `sessions`, whether it is a `default`, the hook `files` it would write, replace or leave, and the files it `removes`. Writes nothing. | |
+| `deliver --agent <name>` (repeatable) or `--none` | One `delivered` line: `chosen`, `declined`, `written`, `replaced`, `unchanged`, `removed`. An agent with no sessions Detect kept is refused, and nothing is written. Names are the agent names Cyber uses elsewhere, such as `claude-code`. | |
+| `schedule --at <HH:MM>` or `--skip` | One `scheduled` line: `at` and the `jobs` installed. `--at` saves the time as `dream_at` and installs the jobs; either one finishes the first run. | |
+| `preview` | One `preview` line: the `text` of the start block a new session would get and the ids of the `rules` in it. | |
+| `skip` | One `skipped` line: the step the first run stops at. The next `cyber` offers to pick it up there. | |
+
+`read` blocks at its last file until it hears a choice, so that a folder you leave out never reaches the index or the counts. An `ignored` line (`line`, `reason`) names a standard-input line it did not understand. Chosen agents and times are checked before anything is written.
 
 ## cyber start
 

@@ -174,7 +174,7 @@ fn count(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
-fn agent_may_decide(cfg: &cyber_core::config::Config, id: &str) -> Result<()> {
+pub(crate) fn agent_may_decide(cfg: &cyber_core::config::Config, id: &str) -> Result<()> {
     if lessons::keeper() != lessons::Keeper::Agent {
         return Ok(());
     }

@@ -9,11 +9,20 @@ use tracing_subscriber::EnvFilter;
 #[command(
     name = "cyber",
     version,
-    about = "One brain, many agents. cyber reads everything they did, keeps your notes true, and briefs every new session."
+    about = "One brain, many agents. cyber reads everything they did, keeps your notes true, and briefs every new session.",
+    args_conflicts_with_subcommands = true
 )]
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
+    #[arg(
+        help = "With no command, on a machine not set up: take every default (every agent's history and hooks, the night pass at 03:30) without asking"
+    )]
+    #[arg(long)]
+    yes: bool,
+    #[arg(help = "With --yes: also draft rules, sending the redacted turns to your own model")]
+    #[arg(long, requires = "yes")]
+    draft: bool,
 }
 
 const GROUPS: [(&str, &[&str]); 6] = [
@@ -52,8 +61,8 @@ const GROUPS: [(&str, &[&str]); 6] = [
         ],
     ),
     (
-        "Run by cyber itself (hooks and jobs call these)",
-        &["hook", "session", "log"],
+        "Run by cyber itself (hooks, jobs and the desktop app call these)",
+        &["hook", "session", "log", "onboard"],
     ),
 ];
 
@@ -76,7 +85,7 @@ fn grouped_help(cmd: &clap::Command) -> String {
         out.push_str(&format!("\n{title}:\n"));
         if title == "Start here" {
             out.push_str(&format!(
-                "  {:<width$}  On its own: find your agents' history and index it; once set up, show the last active day\n",
+                "  {:<width$}  On its own: set up in seven steps (history, first rules, hooks, nightly job); once set up, show the last active day\n",
                 cyber_core::names::PROGRAM
             ));
         }
@@ -192,6 +201,11 @@ enum Command {
     View(cmd::view::Command),
     #[command(about = "Write the session log")]
     Log(cmd::log::Args),
+    #[command(
+        about = "The first run one step at a time as JSON lines, the face the desktop app drives: status, detect, read, draft, keep, deliver, schedule, preview, skip"
+    )]
+    #[command(subcommand)]
+    Onboard(cmd::onboard::Command),
     #[command(about = "Check the setup and the last runs; exits 1 on any problem")]
     Doctor(cmd::doctor::Args),
     #[command(about = "Run the dreaming passes over the window once; exits 2 on failure")]
@@ -244,7 +258,10 @@ fn main() -> ExitCode {
         .with_writer(std::io::stderr)
         .init();
     let Some(command) = cli.command else {
-        return finish(cmd::start::bare());
+        return finish(cmd::onboard::bare(cmd::onboard::Options {
+            yes: cli.yes,
+            draft: cli.draft,
+        }));
     };
     let result = match command {
         Command::Start(args) => cmd::start::run(args),
@@ -276,6 +293,7 @@ fn main() -> ExitCode {
         Command::Show(command) => cmd::show::run(command),
         Command::View(command) => cmd::view::run(command),
         Command::Log(args) => cmd::log::run(args),
+        Command::Onboard(command) => cmd::onboard::run(command),
         Command::Doctor(args) => cmd::doctor::run(args),
         Command::Dream(args) => return cmd::dream::run(args),
         Command::Lessons(args) => cmd::lessons::run(args),

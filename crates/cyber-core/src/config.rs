@@ -733,35 +733,54 @@ pub fn init_in(home: &Path, options: InitOptions) -> Result<InitReport> {
             crate::util::write_atomic(&config_path, text.as_bytes())?;
         }
         None => {
+            let config = new_config_text(workspace_text, &options.add_roots, &config_path)?;
             crate::perms::create_private_dir(home)?;
-            let workspace_line = match workspace_text {
-                Some(path) => format!("workspace = \"{}\"", toml_escape(path)),
-                None => NO_WORKSPACE_LINE.to_owned(),
-            };
-            let mut config =
-                CONFIG_TEMPLATE.replace("workspace = \"{{workspace}}\"", &workspace_line);
-            let opencode = crate::adapters::opencode::default_root();
-            if opencode != crate::adapters::opencode::DEFAULT_ROOT {
-                config = config.replace(
-                    &format!("\"{}\"", crate::adapters::opencode::DEFAULT_ROOT),
-                    &format!("\"{}\"", toml_escape(&opencode)),
-                );
-            }
-            let muse = crate::adapters::muse::default_root();
-            if muse != crate::adapters::muse::DEFAULT_ROOT {
-                config = config.replace(
-                    &format!("\"{}\"", crate::adapters::muse::DEFAULT_ROOT),
-                    &format!("\"{}\"", toml_escape(&muse)),
-                );
-            }
-            if !options.add_roots.is_empty() {
-                config = with_roots(&config, &options.add_roots, &config_path)?;
-            }
             write_file(&config_path, &config, options.force)?;
         }
     }
     report.written.push(config_path);
     Ok(report)
+}
+
+fn new_config_text(
+    workspace_text: Option<&str>,
+    add_roots: &[String],
+    config_path: &Path,
+) -> Result<String> {
+    let workspace_line = match workspace_text {
+        Some(path) => format!("workspace = \"{}\"", toml_escape(path)),
+        None => NO_WORKSPACE_LINE.to_owned(),
+    };
+    let mut config = CONFIG_TEMPLATE.replace("workspace = \"{{workspace}}\"", &workspace_line);
+    let opencode = crate::adapters::opencode::default_root();
+    if opencode != crate::adapters::opencode::DEFAULT_ROOT {
+        config = config.replace(
+            &format!("\"{}\"", crate::adapters::opencode::DEFAULT_ROOT),
+            &format!("\"{}\"", toml_escape(&opencode)),
+        );
+    }
+    let muse = crate::adapters::muse::default_root();
+    if muse != crate::adapters::muse::DEFAULT_ROOT {
+        config = config.replace(
+            &format!("\"{}\"", crate::adapters::muse::DEFAULT_ROOT),
+            &format!("\"{}\"", toml_escape(&muse)),
+        );
+    }
+    if !add_roots.is_empty() {
+        config = with_roots(&config, add_roots, config_path)?;
+    }
+    Ok(config)
+}
+
+pub fn ensure_in(home: &Path) -> Result<bool> {
+    let path = home.join("config.toml");
+    if path.exists() {
+        return Ok(false);
+    }
+    let text = new_config_text(None, &[], &path)?;
+    crate::perms::create_private_dir(home)?;
+    write_file(&path, &text, false)?;
+    Ok(true)
 }
 
 fn git_rules(root: &Path, report: &mut InitReport) -> Result<()> {
@@ -1525,6 +1544,20 @@ mod tests {
 
         fs::write(cyber.join("cyber.toml"), "notes_dir = \"n\"\n").unwrap();
         assert!(matches!(Workspace::load(&config), Err(Error::Toml(_))));
+    }
+
+    #[test]
+    fn ensure_in_writes_a_history_only_config_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().join("home");
+        assert!(ensure_in(&home).unwrap());
+        let path = home.join("config.toml");
+        let text = read(&path).unwrap();
+        assert!(text.contains(NO_WORKSPACE_LINE), "{text}");
+        assert!(Config::load_in(&home).unwrap().workspace.is_none());
+        fs::write(&path, "exclude_roots = [\"/x\"]\n").unwrap();
+        assert!(!ensure_in(&home).unwrap());
+        assert_eq!(read(&path).unwrap(), "exclude_roots = [\"/x\"]\n");
     }
 
     #[test]

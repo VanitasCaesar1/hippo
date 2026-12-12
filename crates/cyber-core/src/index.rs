@@ -13,7 +13,7 @@ use crate::redact::{redact, Redacted};
 use crate::scope::StoredScope;
 use crate::util::FIXED_TS;
 
-pub(crate) const FILE_NAME: &str = "index.sqlite";
+pub const FILE_NAME: &str = "index.sqlite";
 
 pub const MAX_LIMIT: usize = 200;
 
