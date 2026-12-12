@@ -51,7 +51,7 @@ pub enum Outcome {
     Reviewed {
         title: String,
         rule: String,
-        target: Target,
+        target: Option<Target>,
         scope: Option<Scope>,
         review: LessonReview,
         route: Option<Route>,
@@ -229,15 +229,31 @@ pub fn review_prompt_routed(
     evidence: &[Value],
     route: Option<(&Route, Option<&Value>)>,
 ) -> String {
+    let target = if target.new {
+        format!("a new note, {}", target.note.display())
+    } else {
+        match &target.section {
+            Some(s) => format!("{} › {s}", target.note.display()),
+            None => target.note.display().to_string(),
+        }
+    };
+    review_message(title, rule, &target, evidence, route)
+}
+
+const MACHINE_TARGET: &str =
+    "the person's machine rules, which every agent session on this machine gets";
+
+fn review_message(
+    title: &str,
+    rule: &str,
+    target: &str,
+    evidence: &[Value],
+    route: Option<(&Route, Option<&Value>)>,
+) -> String {
     let mut proposed = json!({
         "title": title,
         "rule": rule,
-        "target": if target.new { format!("a new note, {}", target.note.display()) } else {
-            match &target.section {
-                Some(s) => format!("{} › {s}", target.note.display()),
-                None => target.note.display().to_string(),
-            }
-        },
+        "target": target,
     });
     if let Some((route, proposal)) = route {
         proposed["route"] = json!(route.as_str());
@@ -295,6 +311,103 @@ fn evidence_values(c: &Cluster) -> Vec<Value> {
         .collect()
 }
 
+pub enum BatchFailure {
+    Call(Error),
+    Reply(String),
+}
+
+pub struct Batch {
+    pub drafts: Vec<Option<Draft>>,
+    pub offered: Vec<Vec<Candidate>>,
+}
+
+pub fn draft_batch(
+    cfg: &Config,
+    place: Option<(&Workspace, &Notes)>,
+    batch: &[&Cluster],
+) -> std::result::Result<Batch, BatchFailure> {
+    let offered: Vec<Vec<Candidate>> = batch
+        .iter()
+        .map(|c| match place {
+            Some((ws, notes)) => candidate_notes(ws, notes, &terms_of(c), CANDIDATES),
+            None => Vec::new(),
+        })
+        .collect();
+    let items: Vec<(&Cluster, Vec<Candidate>)> =
+        batch.iter().copied().zip(offered.iter().cloned()).collect();
+    let reply = model::run_role(
+        cfg,
+        crate::runners::Role::Lessons,
+        SYSTEM_PROMPT,
+        &prompt(&items),
+    )
+    .map_err(BatchFailure::Call)?;
+    let drafts = parse_drafts(&reply.text, items.len()).map_err(BatchFailure::Reply)?;
+    Ok(Batch { drafts, offered })
+}
+
+pub fn review_draft(
+    cfg: &Config,
+    ws: Option<&Workspace>,
+    cluster: &Cluster,
+    offered: &[Candidate],
+    draft: &Draft,
+) -> Result<Outcome> {
+    let Draft::Yes {
+        title,
+        rule,
+        scope,
+        note,
+        section,
+        route,
+        proposal,
+    } = draft
+    else {
+        return Ok(Outcome::Declined);
+    };
+    let route_arg = route.as_ref().map(|r| (r, proposal.as_ref()));
+    let (target, message) = match ws {
+        Some(ws) => {
+            let target = target_for(
+                ws,
+                offered,
+                &terms_of(cluster),
+                title,
+                note.as_deref(),
+                section.as_deref(),
+            );
+            let message =
+                review_prompt_routed(title, rule, &target, &evidence_values(cluster), route_arg);
+            (Some(target), message)
+        }
+        None => (
+            None,
+            review_message(
+                title,
+                rule,
+                MACHINE_TARGET,
+                &evidence_values(cluster),
+                route_arg,
+            ),
+        ),
+    };
+    let (review, route_ok) = review_routed(cfg, &message)?;
+    Ok(Outcome::Reviewed {
+        title: title.clone(),
+        rule: rule.clone(),
+        target,
+        scope: if ws.is_some() {
+            scope.clone()
+        } else {
+            Some(Scope::Machine)
+        },
+        review,
+        route: route.clone(),
+        proposal: proposal.clone(),
+        route_ok,
+    })
+}
+
 pub fn draft_clusters(
     cfg: &Config,
     ws: &Workspace,
@@ -308,85 +421,34 @@ pub fn draft_clusters(
         let of_kind: Vec<&(usize, &Cluster)> =
             indexed.iter().filter(|(_, c)| c.kind == kind).collect();
         for batch in of_kind.chunks(BATCH) {
-            let items: Vec<(&Cluster, Vec<Candidate>)> = batch
-                .iter()
-                .map(|(_, c)| {
-                    let terms = terms_of(c);
-                    (*c, candidate_notes(ws, notes, &terms, CANDIDATES))
-                })
-                .collect();
+            let refs: Vec<&Cluster> = batch.iter().map(|(_, c)| *c).collect();
             out.state.model_calls += 1;
-            let reply = match model::run_role(
-                cfg,
-                crate::runners::Role::Lessons,
-                SYSTEM_PROMPT,
-                &prompt(&items),
-            ) {
-                Ok(r) => r,
-                Err(err) => {
+            let done = match draft_batch(cfg, Some((ws, notes)), &refs) {
+                Ok(done) => done,
+                Err(BatchFailure::Call(err)) => {
                     out.notes.push(format!("drafting failed: {err}"));
                     continue;
                 }
-            };
-            let drafts = match parse_drafts(&reply.text, items.len()) {
-                Ok(d) => d,
-                Err(why) => {
+                Err(BatchFailure::Reply(why)) => {
                     out.notes.push(format!("drafting reply dropped: {why}"));
                     continue;
                 }
             };
-            for (k, draft) in drafts.into_iter().enumerate() {
+            for (k, draft) in done.drafts.iter().enumerate() {
                 let (at, cluster) = *batch[k];
                 let Some(draft) = draft else {
                     out.notes.push(format!("no draft for {}", cluster.key));
                     continue;
                 };
-                match draft {
-                    Draft::No => results[at] = Some(Outcome::Declined),
-                    Draft::Yes {
-                        title,
-                        rule,
-                        scope,
-                        note,
-                        section,
-                        route,
-                        proposal,
-                    } => {
-                        out.state.drafted += 1;
-                        let target = target_for(
-                            ws,
-                            &items[k].1,
-                            &terms_of(cluster),
-                            &title,
-                            note.as_deref(),
-                            section.as_deref(),
-                        );
-                        let message = review_prompt_routed(
-                            &title,
-                            &rule,
-                            &target,
-                            &evidence_values(cluster),
-                            route.as_ref().map(|r| (r, proposal.as_ref())),
-                        );
-                        out.state.model_calls += 1;
-                        match review_routed(cfg, &message) {
-                            Ok((review, route_ok)) => {
-                                results[at] = Some(Outcome::Reviewed {
-                                    title,
-                                    rule,
-                                    target,
-                                    scope,
-                                    review,
-                                    route,
-                                    proposal,
-                                    route_ok,
-                                })
-                            }
-                            Err(err) => out
-                                .notes
-                                .push(format!("review failed for {}: {err}", cluster.key)),
-                        }
-                    }
+                if matches!(draft, Draft::Yes { .. }) {
+                    out.state.drafted += 1;
+                    out.state.model_calls += 1;
+                }
+                match review_draft(cfg, Some(ws), cluster, &done.offered[k], draft) {
+                    Ok(outcome) => results[at] = Some(outcome),
+                    Err(err) => out
+                        .notes
+                        .push(format!("review failed for {}: {err}", cluster.key)),
                 }
             }
         }

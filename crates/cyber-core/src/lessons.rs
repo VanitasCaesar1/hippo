@@ -1637,78 +1637,20 @@ pub fn scan_with(cfg: &Config, ws: &Workspace, opts: &ScanOptions) -> Result<Sca
     let drafted = draft::draft_clusters(cfg, ws, &notes, &only, &mut out)?;
     for ((gid, cluster), outcome) in chosen.iter().zip(drafted) {
         let Some(outcome) = outcome else { continue };
-        let existing = records.iter().position(|l| record_of(l, *gid, cluster));
-        let mut lesson = match existing {
-            Some(i) => records[i].clone(),
-            None => new_record(cluster, now),
-        };
-        merge(&mut lesson, cluster, now);
-        if let Some(gid) = gid {
-            lesson.links.group = Some(*gid);
-            lesson.links.drafts = Some(lesson.links.drafts.map_or(1, |d| d + 1));
-            lesson.links.supersedes = store
-                .get(*gid)
-                .and_then(|g| reversed(&store, &records, g))
-                .and_then(|(id, _)| id)
-                .filter(|id| {
-                    records
-                        .iter()
-                        .any(|l| l.id == *id && matches!(l.status, Status::Pending | Status::Kept))
-                })
-                .into_iter()
-                .collect();
-        }
-        match outcome {
-            draft::Outcome::Declined => {
-                lesson.status = Status::Declined;
-                lesson.closed_sessions = Some(lesson.seen.sessions);
-            }
-            draft::Outcome::Reviewed {
-                title,
-                rule,
-                target,
-                scope,
-                review,
-                route,
-                proposal,
-                route_ok,
-            } => {
-                lesson.title = title;
-                lesson.rule = rule;
-                lesson.target = Some(target);
-                lesson.links.scope = scope;
-                let confirmed = review.verdict == Verdict::Confirm;
-                lesson.review = Some(review);
-                if confirmed {
-                    let routed = route::resolve(
-                        &cfg.home,
-                        &index,
-                        gid.and_then(|id| store.get(id)),
-                        route.as_ref(),
-                        proposal.as_ref(),
-                        route_ok,
-                    );
-                    lesson.set_route(routed);
-                    lesson.status = Status::Pending;
-                    lesson.closed_sessions = None;
-                    out.state.confirmed += 1;
-                    out.confirmed.push(lesson.clone());
-                } else {
-                    lesson.status = Status::Rejected;
-                    lesson.closed_sessions = Some(lesson.seen.sessions);
-                }
-            }
-        }
-        lesson.updated = now;
-        if !dry_run {
-            lesson.save(&cfg.home)?;
-        }
-        if let Some(g) = gid.and_then(|id| store.get_mut(id)) {
-            g.lesson = Some(lesson.id);
-        }
-        match existing {
-            Some(i) => records[i] = lesson,
-            None => records.push(lesson),
+        let lesson = settle(
+            cfg,
+            &index,
+            &mut store,
+            &mut records,
+            *gid,
+            cluster,
+            outcome,
+            now,
+            !dry_run,
+        )?;
+        if lesson.status == Status::Pending {
+            out.state.confirmed += 1;
+            out.confirmed.push(lesson);
         }
     }
     if team_on && !dry_run {
@@ -1725,7 +1667,93 @@ pub fn scan_with(cfg: &Config, ws: &Workspace, opts: &ScanOptions) -> Result<Sca
     Ok(out)
 }
 
-fn reversed(
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn settle(
+    cfg: &Config,
+    index: &Index,
+    store: &mut groups::Store,
+    records: &mut Vec<Lesson>,
+    gid: Option<Ulid>,
+    cluster: &detect::Cluster,
+    outcome: draft::Outcome,
+    now: OffsetDateTime,
+    save: bool,
+) -> Result<Lesson> {
+    let existing = records.iter().position(|l| record_of(l, gid, cluster));
+    let mut lesson = match existing {
+        Some(i) => records[i].clone(),
+        None => new_record(cluster, now),
+    };
+    merge(&mut lesson, cluster, now);
+    if let Some(gid) = gid {
+        lesson.links.group = Some(gid);
+        lesson.links.drafts = Some(lesson.links.drafts.map_or(1, |d| d + 1));
+        lesson.links.supersedes = store
+            .get(gid)
+            .and_then(|g| reversed(store, records, g))
+            .and_then(|(id, _)| id)
+            .filter(|id| {
+                records
+                    .iter()
+                    .any(|l| l.id == *id && matches!(l.status, Status::Pending | Status::Kept))
+            })
+            .into_iter()
+            .collect();
+    }
+    match outcome {
+        draft::Outcome::Declined => {
+            lesson.status = Status::Declined;
+            lesson.closed_sessions = Some(lesson.seen.sessions);
+        }
+        draft::Outcome::Reviewed {
+            title,
+            rule,
+            target,
+            scope,
+            review,
+            route,
+            proposal,
+            route_ok,
+        } => {
+            lesson.title = title;
+            lesson.rule = rule;
+            lesson.target = target;
+            lesson.links.scope = scope;
+            let confirmed = review.verdict == Verdict::Confirm;
+            lesson.review = Some(review);
+            if confirmed {
+                let routed = route::resolve(
+                    &cfg.home,
+                    index,
+                    gid.and_then(|id| store.get(id)),
+                    route.as_ref(),
+                    proposal.as_ref(),
+                    route_ok,
+                );
+                lesson.set_route(routed);
+                lesson.status = Status::Pending;
+                lesson.closed_sessions = None;
+            } else {
+                lesson.status = Status::Rejected;
+                lesson.closed_sessions = Some(lesson.seen.sessions);
+            }
+        }
+    }
+    lesson.updated = now;
+    if save {
+        lesson.save(&cfg.home)?;
+    }
+    if let Some(g) = gid.and_then(|id| store.get_mut(id)) {
+        g.lesson = Some(lesson.id);
+    }
+    match existing {
+        Some(i) => records[i] = lesson.clone(),
+        None => records.push(lesson.clone()),
+    }
+    Ok(lesson)
+}
+
+pub(crate) fn reversed(
     store: &groups::Store,
     records: &[Lesson],
     g: &groups::Group,

@@ -12,15 +12,54 @@ use crate::index::Index;
 
 const KEY: &str = "AKIAFAKEFAKEFAKE0000";
 
-struct Env {
+thread_local! {
+    static HELD: std::cell::RefCell<(usize, Option<std::sync::MutexGuard<'static, ()>>)> =
+        const { std::cell::RefCell::new((0, None)) };
+}
+
+struct Gate;
+
+impl Gate {
+    fn enter() -> Gate {
+        let already = HELD.with(|h| h.borrow().0);
+        let guard = (already == 0).then(crate::util::serial);
+        HELD.with(|h| {
+            let mut held = h.borrow_mut();
+            held.0 += 1;
+            if guard.is_some() {
+                held.1 = guard;
+            }
+        });
+        Gate
+    }
+}
+
+impl Drop for Gate {
+    fn drop(&mut self) {
+        let released = HELD.with(|h| {
+            let mut held = h.borrow_mut();
+            held.0 -= 1;
+            if held.0 == 0 {
+                held.1.take()
+            } else {
+                None
+            }
+        });
+        drop(released);
+    }
+}
+
+pub(super) struct Env {
     _tmp: tempfile::TempDir,
     user: PathBuf,
-    home: PathBuf,
-    cfg: Config,
+    pub(super) home: PathBuf,
+    pub(super) cfg: Config,
+    _gate: Gate,
 }
 
 impl Env {
-    fn new() -> Env {
+    pub(super) fn new() -> Env {
+        let gate = Gate::enter();
         let tmp = tempfile::tempdir().unwrap();
         let user = tmp.path().join("user");
         let home = tmp.path().join("home");
@@ -32,10 +71,11 @@ impl Env {
             user,
             home,
             cfg,
+            _gate: gate,
         }
     }
 
-    fn profile(&self, name: &str) -> PathBuf {
+    pub(super) fn profile(&self, name: &str) -> PathBuf {
         self.user.join(format!(".claude{name}")).join("projects")
     }
 
@@ -77,7 +117,7 @@ impl Env {
         file.set_modified(last.into()).unwrap();
     }
 
-    fn corrected(&self, profile: &str, id: &str, age_days: i64, said: &str) {
+    pub(super) fn corrected(&self, profile: &str, id: &str, age_days: i64, said: &str) {
         self.corrected_at(&self.profile(profile), id, age_days, said);
     }
 
@@ -98,7 +138,7 @@ impl Env {
         );
     }
 
-    fn listing(&self) -> Listing {
+    pub(super) fn listing(&self) -> Listing {
         detect(&self.cfg, Some(&self.user))
     }
 

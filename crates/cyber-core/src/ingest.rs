@@ -259,7 +259,7 @@ fn run_with(
     })
 }
 
-fn clear_rollup_pending(path: &Path) {
+pub(crate) fn clear_rollup_pending(path: &Path) {
     if let Err(err) = fs::remove_file(path) {
         if err.kind() != std::io::ErrorKind::NotFound {
             tracing::warn!("cannot clear {}: {err}", path.display());
