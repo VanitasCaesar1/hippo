@@ -1,8 +1,8 @@
 # cyber for desktop: flows, screens, components, look and feel
 
 *   **Author:** Chakravarthi Chintapatla
-*   **Status:** Draft, revised after review; amended 2026-12-10 for 1.0 and chips, and the amendment revised the same day after its own review (the revision waits for review)
-*   **Date:** 2026-12-06, amended 2026-12-10
+*   **Status:** Draft, revised after review; amended 2026-12-10 for 1.0 and chips, and the amendment revised the same day after its own review (the revision waits for review); amended 2026-12-12 for Welcome's pacing (waits for review)
+*   **Date:** 2026-12-06, amended 2026-12-10 and 2026-12-12
 *   **Amended by:** [app-system.md](app-system.md), in the sections its [What changes and what stays](app-system.md#what-changes-and-what-stays) lists; each carries a note.
 *   **Parent:** [cyber-1.0.md](cyber-1.0.md), [The desktop app](cyber-1.0.md#the-desktop-app-desktopmd) and Goal 13; for the Loadout and the Scorecard, [chips.md](chips.md) and [scorecard.md](scorecard.md)
 *   **Merge order:** after [#227](https://github.com/VanitasCaesar1/cyber/pull/227) (scorecard.md, which adds the default chip and the `default` and `held-out` words this document uses) and [#236](https://github.com/VanitasCaesar1/cyber/pull/236) (skill-toggles.md). chips.md's write path ([#234](https://github.com/VanitasCaesar1/cyber/pull/234)) is merged. Until the other two merge, links to their sections don't resolve.
@@ -103,7 +103,7 @@ Joining a team comes in 1.x, with the hub. 1.0 has no screen for it.
 *   **Loadout:** the person's chips on a socket board, the editor, and each chip's size against the cap ([Loadout](#loadout)).
 *   **Activity (1.x):** the digest, day by day. Home's "This week" tile opens it. When it comes, it sits between Loadout and Settings and takes `⌘5`.
 *   **Settings** is the last section (`⌘,` or `⌘4` opens it), not a separate window.
-*   **Welcome (1.x)** is not a section. On first launch it takes the window, and the capsule shows its steps instead of the sections. It can be run again from Settings › General; on a home that is already set up it starts at Draft and keeps what exists.
+*   **Welcome (1.x)** is not a section. On first launch it takes the window, and the capsule shows its steps instead of the sections. It can be run again from Settings › General (**Run Welcome again**), which starts on Hello; on a home that is already set up, Install to Index show what exists, and Draft is the first step that changes anything.
 *   **The menu-bar item (1.x)** is on by default (Settings › General has the switch). It shows the status, 14 days of coverage, three counts and **Open cyber**.
 *   **The window's life.** Closing the window leaves the app in the menu bar when the item is on, and quits it when the item is off. The app has a Dock icon while a window is open. With the item off, the app is reopened from the Dock, Spotlight or Launchpad. 1.0 has no menu-bar item, so closing the window quits the app.
 
@@ -116,14 +116,17 @@ Joining a team comes in 1.x, with the hub. 1.0 has no screen for it.
 ### F1. First launch
 
 ```text
-Welcome ─► Install ─► Detect ─► Index ─► Draft ─► Keep ─► Deliver ─► Schedule ─► Home
-            │           │          │ no model CLI found
-            │           │          └─► Home, with "Add a model to draft rules" in Needs you
-            │           └─ "Do you have a cyber backup?" yes ─► Restore (in a terminal) ─► Home
-            └─ a home already set up (from the CLI or a restore) ─────────────────────► Home
+Hello ─► Install ─► Detect ─► Index ─► Draft ─► Keep ─► Deliver ─► Schedule ─► Home
+  │                  │          │ Skip drafting ─────────────►│          │ Skip schedule ─► Home
+  │                  │          │ no model command ─► Home, "Add a model to draft rules" in Needs you
+  │                  │          │ no corrections ────────────►│
+  │                  │          └─ Stop drafting (on Draft) ─► Keep
+  │                  └─ Restore a backup (in a terminal) ─► Home
+  └─ Skip setup, on Hello, Install or Detect ─► Home, with Set up Cyber
+A home already set up (from the CLI or a restore) opens on Home.
 ```
 
-The steps are the parent's [first run](cyber-1.0.md#install-and-the-first-ten-minutes-first-runmd), through `cyber_core::onboard`, with the same names. Quitting at any step resumes there. [Welcome](#welcome) gives each step's screen.
+The steps are the parent's [first run](cyber-1.0.md#install-and-the-first-ten-minutes-first-runmd), through `cyber_core::onboard`, with the same names. Quitting at any step resumes there. Hello is the app's opening screen and is not a step of `onboard`: it shows when `onboard` has not started, and a skip on it is recorded through `onboard` like any other. [Welcome](#welcome) gives each screen.
 
 ### F2. The weekly glance
 
@@ -177,40 +180,95 @@ In 1.0 or 1.0.x, with scorecard.md's PR 4. Home, the tall tile's Scorecard block
 
 ### Welcome
 
-Two tiles under the step capsule (`Install · Detect · Index · Draft · Keep · Deliver · Schedule`; finished steps carry a dot). The left tile holds the step's content and its buttons at the bottom right, the primary one in lime; the right tile shows the number the step found and how it was found.
+> Rewritten on 2026-12-12 to set the pacing: one decision per step, in one frame. It replaces the earlier two-tile layout, its table and its mockup. The engine's side of this change is in the parent's [first run](cyber-1.0.md#install-and-the-first-ten-minutes-first-runmd) (its 2026-12-12 amendment). Welcome ships in 1.x ([decision 17](#decisions)).
 
-| Step | Left tile | Right tile | Buttons | Sends data |
+Welcome walks a person through the parent's seven steps, after an opening screen, **Hello**. Each step asks one thing. The order of the moves was studied from public recordings of another app's first launch; none of its look, words or art is used.
+
+**The rules.**
+
+1.  **One decision per step, in one frame.** A headline of at most five words, at most two sentences, one group of controls, and two buttons in fixed places at the foot of the decision column: the Primary on the trailing edge and, on a step that writes, installs or sends, its **leave** button before it. Both are verb and object, at most three words. The leave button is `Secondary`, so it has the same height and frame as the Primary and is never below the fold. Any other action sits in the evidence, as a row action or a Quiet line.
+2.  **The first screen waits for the person.** Hello's headline, sentence and button arrive once, in that order, then nothing moves until a press: no loop and no moving background. The button can be pressed from the first frame.
+3.  **A choice shows its result in the same frame.** Ticking an agent changes the total beside it before the next paint; keeping a rule adds it to the start block's preview at once.
+4.  **Every default is chosen and visible.** The agents found are ticked; Deliver ticks the agent used most. Each is one press from undone. A step with nothing chosen disables its Primary and says why in its sentence.
+5.  **The wait hides inside the next question.** Indexing starts, into a scratch index, while the person reads Detect's list. Index shows quotes as they are counted, under the heading "Quotes so far", and shows the ranked three once the last 30 days are counted ([Index, step by step](#index-step-by-step)).
+6.  **Every step that writes, installs or sends can be declined in place,** with its leave button. Nothing is required to reach Home, and there is no account.
+7.  **The smallest commitment first.** Deliver starts with hooks for one agent, the one used most; the others are a tick away.
+8.  **It ends on the real thing.** The last press opens Home with the kept rules in it and the start block's first line.
+
+**The frame.** Under the step capsule (`Install · Detect · Index · Draft · Keep · Deliver · Schedule`, sentence case, finished steps carry a dot), the left two thirds hold the **evidence**: what Cyber found, in the person's own words and numbers, led by at most one hero number in Geist with tabular digits. The right third is the **decision column**: headline, sentence, the controls, the consent note where the step sends data, and the two buttons along its foot. The panels follow [app-console.md](app-console.md): greys, a hairline, 10 point corners, `bright` for the one Primary, state colour only on dots, no wash and no gradient.
+
+At the window's minimum (880 × 600) the column keeps 300 points and the evidence takes the rest. The column never scrolls: its sentence wraps, and its consent note and buttons stay pinned to its foot. The evidence scrolls inside its panel.
+
+| Step | Headline and sentence | Evidence | Primary · leave | Leaving |
 |---|---|---|---|---|
-| **Install** | "Add `cyber` to your terminal": where the engine goes ([The engine the app uses](#the-engine-the-app-uses)), and the `PATH` line when `~/.local/bin` is not on it | The version and the checked signature | **Continue** | No |
-| **Detect** | The table of agents, profiles, sessions and date span, and where the index will live; then "Do you have a cyber backup?" | Agents found | **Index my sessions**; **Restore from a backup** shows the `cyber restore` command to run in a terminal and waits for the restored home | No |
-| **Index** | A progress bar with a running count; then the first result: the corrections repeated most, quoted (the mockup) | Corrections, in dot-matrix numerals, and per agent | **Draft rules**; **Not now** goes to Home with "Draft rules" in Needs you | No; the consent note for the next step sits above its button |
-| **Draft** | Each draft streams in with the reviewer's verdict; rejections show their reason | Drafts confirmed, of drafted | **Continue** | Redacted turns, to the person's model provider, after the press on Index's **Draft rules** |
-| **Keep** | Each confirmed draft with its evidence: **Keep**, **Edit and keep**, **Dismiss** | Kept so far | **Continue** | No |
-| **Deliver** | The agents and profiles, the files hooks will be written to, then the exact start block the next session gets | Agents with hooks | **Install hooks** | No |
-| **Schedule** | "Run every night at 03:30?" (a time picker), how to undo a rule, and how to remove cyber | — | **Finish** | No |
+| **Hello** | "Teach your agents." "Cyber reads your coding agent sessions on this Mac and turns what you keep correcting into rules. Nothing leaves this Mac until you press Draft rules." | The step capsule, with no step marked | **Set up Cyber** · **Skip setup** | **Skip setup**, below |
+| **Install** | "Add Cyber to your terminal." "It goes in one folder, and your shell finds it there." | Where the engine goes ([The engine the app uses](#the-engine-the-app-uses)), the version and its checked signature; the `PATH` line in Geist Mono when `~/.local/bin` is not on it | **Add to terminal** · **Skip setup** | As Hello |
+| **Detect** | "Which agents to read?" "Cyber found 3 agents and 1 240 sessions on this Mac. Untick any to leave them out." | The agents and profiles as ticked rows, each with its sessions and date span; the hero total of sessions changes as a row is ticked; a Quiet line, **Restore a backup**, which shows the `cyber restore` command to run in a terminal and waits for the restored home | **Read sessions** · **Skip setup** | Unticking every row disables the Primary, and the sentence says "Tick one agent to read." |
+| **Index** | Counting: "Counting your corrections." "Read 480 of 1 240 sessions." Then: "Your repeated corrections." "You corrected your agents 212 times in 30 days. The three you repeated most:" | The quotes from the person's sessions, each with its count, last date and agents; the hero total of corrections; the corrections per agent, one row each | **Draft rules** · **Skip drafting** | **Skip drafting** goes to Deliver, since a start block still helps, and Home lists "Draft rules" in Needs you |
+| **Draft** | "Drafting rules." "About 9 calls to claude -p, one at a time." | Each draft as it arrives, with the reviewer's verdict; rejections with their reasons | **Review drafts** · **Stop drafting** | **Stop drafting** ends the calls in flight, keeps the drafts already confirmed, and goes to Keep |
+| **Keep** | "Keep these rules?" "You decide each one; a dismissed draft is not asked again." | One confirmed draft at a time with its evidence and "2 of 5" (of the drafts confirmed); its Dismiss (a leading ✕), **Edit**, and **Keep** in its row, as app-system.md places a waiting rule's; beside it, the start block as the next session will get it, growing as rules are kept | **Review hooks** · none: each draft is decided in its row | Drafts left unreviewed stay in Needs you |
+| **Deliver** | "Start with one agent?" "Hooks add the start block to each new session. Cyber writes only the files listed." | One ticked row per agent read, the agent used most ticked and the others not; under each, the files its hooks write; the exact start block | **Install hooks** · **Skip hooks** | Agents left unticked are recorded as declined, not as missing ([Deliver's choice](#delivers-choice)). **Skip hooks** goes to Schedule |
+| **Schedule** | "Run every night?" "At 03:30, while this Mac is awake." | The time picker; "Undo a rule from Memory"; "Remove Cyber with `cyber hooks uninstall` and `cyber schedule uninstall`", with a Quiet Copy inside Details | **Run nightly** · **Skip schedule** | Both open Home; **Skip schedule** says the switch is in Settings › Schedule |
 
-*   **Branches.** No agents found: Detect says which folders it looked in and offers **Look again**. No corrections: Index says so and goes to Deliver, since a start block still helps. No model CLI: Index stops with the commands cyber looks for, and Home lists "Add a model to draft rules". A model call fails: Draft shows the error, keeps what was drafted, and offers **Try again**. Every draft rejected: Keep says so and goes on to Deliver.
-*   **Esc** closes a sheet first. With none open, it goes back one step, but never back past Draft, Deliver or Schedule once done: their effects (model calls made, hooks written, a schedule installed) stay, and Settings changes them.
+*   **Skip setup** is the leave button on Hello, Install and Detect. It asks `onboard` to record the skip ([the parent's amendment](cyber-1.0.md#install-and-the-first-ten-minutes-first-runmd)) and opens Home. It stops Detect's read and deletes its scratch parts, writes no config and installs no hooks; an engine that Install already placed, and its `bin-path`, stay. Home then shows its first-open state ([CUJ 4](app-system.md#cuj-4-the-first-open)) as written, whose one action, the next step, is **Set up Cyber**: it reopens Welcome where it stopped (on Hello if no step was done). Welcome does not open by itself again. **Run Welcome again** in Settings starts on Hello.
+*   **Draft sends nothing earlier.** Redacted turns go to the person's model provider only after the press on Index's **Draft rules**. The consent note above that button says: "Next, Cyber drafts rules with claude -p: about 9 calls. The redacted turns go to your model provider and nowhere else. Drafts can be wrong, and redaction is pattern matching." The command shown is the person's `model_command`, set in Geist Mono, and the number of calls is `onboard`'s estimate.
+*   **Branches.** No agents found: Detect says which folders it looked in and offers **Look again**. No corrections: Index says so and goes to Deliver. No model command found: Index stops with the commands Cyber looks for, and Home lists "Add a model to draft rules". A model call fails: Draft shows the error, keeps what was drafted, and offers **Try again**. Every draft rejected: Keep says so and goes to Deliver.
+*   **Keys and focus.** A step ignores clicks and keys until `motion.step` has finished, so a double click can't press the next step's button. On Hello, Install, Detect and Keep, focus starts on the Primary and Return presses it. On Index, Deliver and Schedule, whose Primary sends data, writes hooks or installs a schedule, Return presses nothing and focus starts on the evidence: the Primary needs a click, or Space on it. Draft rules enabling does not move focus. Esc closes a sheet first, then goes back one step, but never back to Detect once **Read sessions** is pressed, nor past Draft, Deliver or Schedule once done (their effects stay, and Settings changes them). On Hello, Esc does nothing. VoiceOver announces "Step 3 of 7, Index" and the headline when a step arrives.
+
+#### Index, step by step
+
+*   **One read, in one child.** When Detect appears, the app starts the read as a [long job](#long-jobs): one `cyber` child, holding the ingest lock, reading every agent it found, newest sessions first, redacting on ingest as every read does. Until **Read sessions**, each agent goes into its own scratch part, and nothing reaches the index. **Read sessions** commits the ticked agents' parts, deletes the others at once, and from then on the same child writes the ticked agents straight to the index.
+*   **Leaving before the commit.** **Skip setup** or Esc back to Install stops the child and deletes every scratch part. A quit stops it too; the next launch deletes scratch parts left behind once it holds the ingest lock, and Detect starts the read again.
+*   **After the commit,** the read is an ordinary long job: a quit lets it finish, as Long jobs says, and Welcome resumes at Index. **Skip drafting** does not stop it; Deliver and Home show it running.
+*   **Quotes so far.** While the last 30 days are counted, the evidence lists repeated corrections in the order they were found, at most five, each with its count rolling up. Rows are only added below; none moves. The list's heading says "Quotes so far". The Primary is disabled, and the column's sentence counts the sessions read.
+*   **The ranked three.** Since the newest sessions are read first, the last 30 days are final before the rest of the history. Then the list is replaced once, in one cross-fade, by the three most repeated in those 30 days, with the final total in the sentence. From there no row changes.
+*   **The rest of the history.** Older sessions keep being read behind the ranked three. **Draft rules** is enabled when the whole read is done, and until then the sentence under the three says how far it is ("Reading older sessions: 2 of 5 years").
+*   **The two-second target.** The first quote is a target, not a promise on screen: `scripts/first-run-check.sh` ([the parent's measure](cyber-1.0.md)) times it on the synthetic home and on a 2 GB history. If it is missed, the screen is the same, only slower to fill.
+
+#### Deliver's choice
+
+*   **One agent first.** `onboard`'s Deliver step takes the ticked agents and installs each one's hooks in its profiles that Detect kept, never in one left out; the app writes no hooks file itself, and [Invariant 7](../site/src/architecture.md) is unchanged.
+*   **Declined is not missing.** An agent left unticked is recorded by `onboard` as declined. Home's hooks reading counts only the agents not declined, so one agent by choice reads as covered, and Needs you does not list the others. Settings › Agents shows each declined agent as it shows any agent without hooks, with **Install**.
+*   **Unticked at Detect** means left out: the agent's folder goes to `exclude_roots` in `config.toml` when **Read sessions** is pressed, so the nightly read leaves it out too, and Deliver does not list it. Settings › Agents lists it as left out, with **Include**, which removes it from `exclude_roots`.
+
+**Motion.** Three moves, each caused by a press or by the window opening, each playing once, built from the durations in `tokens.rs`. Reduce Motion replaces each as its column says.
+
+| Move | Token | Motion | Reduce Motion |
+|---|---|---|---|
+| Hello's arrival | `motion.arrive` | Headline, sentence, button, 80 ms apart, each over `SHEET_IN` (220 ms) from a 6 point blur and transparent to sharp. Where Rune cannot blur text, the same timing with opacity and a 4 point rise | All at once |
+| A step to the next | `motion.step` | The column's contents and the evidence slide 24 points toward the leading edge and fade over `SLIDE_QUICK` (120 ms); the next step's arrive from the trailing edge over `SHEET_IN`. The capsule, the frame and the button places do not move. Esc back reverses the direction | Instant |
+| A quote added in Index | `motion.appear` | The new row fades in over `SHEET_OUT` (150 ms) at the end of the list; the swap to the ranked three is one cross-fade of the same length | At once |
+
+A total or a preview changes in the same frame as the tick; a number rolls as on Home. Every other page keeps switching at once, as [app-console.md](app-console.md) decides: these three are [decision 26](#decisions), not a precedent. The first Welcome pull request proves Rune can draw a blurred text layer at 60 frames a second; if it can't, the fallback above ships. Headless renders show each step at rest.
+
+**The mockup.** Index at 1 100 × 720, with the ranked three:
 
 ```text
- ( • INSTALL · • DETECT · [INDEX] · DRAFT · KEEP · DELIVER · SCHEDULE )
- ┌──────────────────────────────────────────────┐ ┌ READ IN 41 S ─────────┐
- │ YOU CORRECTED YOUR AGENTS 212 TIMES           │ │ 1 240 SESSIONS        │
- │ IN 30 DAYS. THE THREE YOU REPEATED MOST:      │ │                       │
- │ ┌──────────────────────────────────────────┐ │ │       2 1 2           │
- │ │ "no, run the migrations first"  11 times │ │ │    (dot matrix)       │
- │ │  Claude Code, Codex · last on 3 Dec      │ │ │     CORRECTIONS       │
- │ ├──────────────────────────────────────────┤ │ │                       │
- │ │ "use pnpm here, never npm"       7 times │ │ │ Claude Code   131 ●●● │
- │ ├──────────────────────────────────────────┤ │ │ Codex          58 ●●  │
- │ │ "don't push to main"             5 times │ │ │ Cursor         23 ●   │
- │ └──────────────────────────────────────────┘ │ │                       │
- │ ⓘ Next, cyber drafts rules with your own      │ │ Found without a       │
- │   `claude -p`: about 9 calls. The redacted    │ │ model.                │
- │   turns go to your model provider, nowhere    │ │                       │
- │   else.            [ Not now ] [ Draft rules ] │ │                       │
- └──────────────────────────────────────────────┘ └───────────────────────┘
+ ( • Install · • Detect · [Index] · Draft · Keep · Deliver · Schedule )
+ ┌─────────────────────────────────────────────┐ ┌──────────────────────────────┐
+ │  212  corrections in 1 240 sessions         │ │ Your repeated corrections    │
+ │  Claude Code 131   Codex 58   Cursor 23     │ │                              │
+ │ ┌─────────────────────────────────────────┐ │ │ You corrected your agents    │
+ │ │ "no, run the migrations first" 11 times │ │ │ 212 times in 30 days. The    │
+ │ │  Claude Code, Codex · last on 3 Dec     │ │ │ three you repeated most:     │
+ │ ├─────────────────────────────────────────┤ │ │                              │
+ │ │ "use pnpm here, never npm"      7 times │ │ │ ⓘ Next, Cyber drafts rules   │
+ │ ├─────────────────────────────────────────┤ │ │ with claude -p: about 9      │
+ │ │ "don't push to main"            5 times │ │ │ calls. The redacted turns go │
+ │ └─────────────────────────────────────────┘ │ │ to your model provider and   │
+ │                                             │ │ nowhere else. Drafts can be  │
+ │                                             │ │ wrong, and redaction is      │
+ │                                             │ │ pattern matching.            │
+ │                                             │ │                              │
+ │                                             │ │ [Skip drafting] [Draft rules]│
+ └─────────────────────────────────────────────┘ └──────────────────────────────┘
 ```
+
+**What Welcome needs from elsewhere.**
+
+*   From `onboard` (the parent's 2026-12-12 amendment): the scratch index and the included set; index events (a running count, each candidate and its count, the 30-day result, done); Deliver taking a list of agents and recording the rest as declined; a recorded skip; and a read of the start block for a set of rules, for Keep's preview.
+*   From Settings › Agents: a left-out state with **Include**, and declined agents shown as agents without hooks.
+*   From the app: the three motion tokens, built on existing durations; no new dependency, colour or typeface. [Rune](https://github.com/anomalyco/rune) and Geist are what the screens use.
 
 ### Home
 
@@ -678,7 +736,7 @@ The app's palette starts from `brand/tokens.json` and changes it for glass. Stag
 
 ### Motion
 
-One tone for the whole app: **crisp**, because cyber is a work tool. Sheets spring in from where they were opened in about 220 ms and leave in about 150 ms; screens cross-fade; a removed row collapses and an undone one returns in place. The timings are tokens. **Reduce Motion** turns every move into an instant change or a plain cross-fade, and nothing moves that nobody caused, except skeletons while loading.
+Welcome's three moves (Hello's arrival, the step slide and a quote added in Index) are the exceptions, decided in [Welcome](#welcome). For the rest: one tone for the whole app: **crisp**, because cyber is a work tool. Sheets spring in from where they were opened in about 220 ms and leave in about 150 ms; pages switch at once ([app-console.md](app-console.md) replaced this draft's cross-fade); a removed row collapses and an undone one returns in place. The timings are tokens. **Reduce Motion** turns every move into an instant change or a plain cross-fade, and nothing moves that nobody caused, except skeletons while loading.
 
 ### Words
 
@@ -795,7 +853,8 @@ The new app aims at no more than 15 000 lines of Rust in `app/`, reported in the
 | Two engine versions on one home | An older engine misreads a newer home, or the night stops | `format.json`, the stable path, the "Engine too old" state, and the Needs-you item for an older engine |
 | An agent drives the app | A person-only action without the person | [Person-only actions](#person-only-actions) |
 | The recovery key on screen | The key leaks through screen capture, accessibility or diagnostics | No accessible value, a synthetic key in CI, never in **Copy diagnostics**, cleared from memory when the sheet closes |
-| macOS file-access prompts | A prompt at night with nobody there | The nightly job runs the engine at the stable path, not the app; the app's own reads are inside `$CYBER_HOME` and the agents' folders the person chose in Detect |
+| macOS file-access prompts | A prompt at night with nobody there | The nightly job runs the engine at the stable path, not the app; the app's own reads are inside `$CYBER_HOME` and the agents' folders Detect found (read into scratch before the person chooses, and kept only if chosen) |
+| Detect's early read meets a protected folder | A file-access prompt for an agent the person may be about to untick | Detect reads early only from folders outside macOS's protected locations (Desktop, Documents, Downloads, iCloud Drive, removable volumes); an agent whose folder is in one is read only after **Read sessions**, and its row says so |
 | Rune's text input can't hold a chip (no multi-line field, no change events, no text undo) | The Loadout can't edit | The first Stage 10 pull request checks it. If it fails, the editor becomes a read-only view with **Open in editor**, and the Loadout writes nothing in 1.0; the CLI's `cyber chip write` still works |
 | The Scorecard later says chips don't help | The Loadout edits something that goes back to one text file | The Loadout is a thin layer over `chips::list`, `write` and `undo`; if chips go, it goes with them, and the rest of the app doesn't depend on it |
 | The Loadout depends on chips.md's PR 6 and PR 8 and scorecard.md's PR 4 | The app is ready before the engine work it reads | Each screen part names the PR it reads ([What the app reads and writes](#what-the-app-reads-and-writes)); a part whose PR isn't merged by the tag shows nothing rather than a guess (no session counts, no chip in Search, no Scorecard tile) |
@@ -803,6 +862,10 @@ The new app aims at no more than 15 000 lines of Rust in `app/`, reported in the
 | A skill's switch writes an agent's settings file | A broken or changed `settings.json` for Claude Code | The write path is its own design, [skill-toggles.md](skill-toggles.md): one key, the bytes compared before writing, `permissions` checked unchanged, Undo of the one value, person-only |
 | The skill switch's version check runs the person's login shell and `claude --version` | The shell's startup files run from the app; the binary may contact a server | The fixed install paths are tried before the shell; each run has a 2-second timeout; the page names the binary it checked; the check runs only for the Skills part ([skill-toggles.md](skill-toggles.md#the-version-check)) |
 | A chip is renamed or deleted in Finder | A `chip:` line or a default names a chip that no longer exists; an undo record points at a name with no file | Sessions get chips.md's no-such-chip line; the socket disappears; Undo last save is offered only while `chips::undo_record` reports `undoable` (the record passes its checks and its `after` matches the file), so it isn't offered |
+| Rune can't draw blurred text at 60 frames a second | Hello's arrival stutters or can't be drawn | The first Welcome pull request measures it; if it fails, the arrival uses opacity and a 4 point rise with the same timing |
+| Detect's scratch index is left behind (a crash, a forced quit) | Sessions of an agent the person left out sit on disk | Scratch parts live in one folder of the home that the next launch deletes before anything else; nothing in them reaches the index without **Read sessions** |
+| The first quote takes longer than two seconds on a large history | Index looks empty for longer | Reading starts while Detect is read, newest first; `scripts/first-run-check.sh` times it on a 2 GB history; the counting sentence always shows progress |
+| Welcome's choices drift from the terminal's | The same person gets a different state from `cyber` than from the app | Every choice is an `onboard` input (the included set, Deliver's agents, the skip), and the parent's parity test drives both faces |
 
 --------------------------------------------------------------------------------
 
@@ -883,6 +946,31 @@ The new app aims at no more than 15 000 lines of Rust in `app/`, reported in the
 *   **Cons:** its components are React, drawn with WebGL2 on a canvas behind the DOM. The app is Rust on Rune, with no web view, and the docs site runs no script.
 *   **Reason for rejection:** not usable as a dependency. Its button group's behaviour is adopted as the Button group component above (actions only, a toolbar with one tab stop and arrow keys, words revealed beside icons), and its rule that a lasting choice is tabs, not a button group, is the section capsule's.
 
+
+#### Welcome: keep the two tiles, change only the copy
+*   **Pros:** no new layout; the earlier mockup stands.
+*   **Cons:** buttons sat inside the content tile, so a step's "no" moved with its content and could fall below the fold; two numbers competed on every step.
+*   **Reason for rejection:** the fixed decision column puts both buttons in one place on every step.
+
+#### Welcome: no Hello, open on Install
+*   **Pros:** one screen fewer, and no screen outside `onboard`.
+*   **Cons:** the first thing a person sees is a path and a signature, before being told what Cyber does or that nothing leaves the Mac unasked.
+*   **Reason for rejection:** Hello carries that sentence and the way out, and costs one screen with no state of its own.
+
+#### Welcome: index on Detect's press, then a running count
+*   **Pros:** no scratch index; nothing read for an agent the person leaves out; no provisional list.
+*   **Cons:** the person waits 10 to 60 seconds after choosing, with a bar and a number.
+*   **Reason for rejection:** the maintainer kept the head start and the streamed quotes; the scratch index and the 30-day cut make them safe.
+
+#### Welcome: hooks for every agent by default
+*   **Pros:** full coverage at once, as `cyber setup` with no `--agent` does.
+*   **Cons:** the largest write is the default at the moment trust is lowest.
+*   **Reason for rejection:** one agent first, with the others one tick away and recorded as declined rather than missing.
+
+#### Welcome: leave agents out only in Settings
+*   **Pros:** Detect stays a list.
+*   **Cons:** an agent the person does not want in the index is indexed, and read every night, until they find Settings.
+*   **Reason for rejection:** the choice belongs before the read; Settings › Agents changes it later.
 --------------------------------------------------------------------------------
 
 ## Decisions
@@ -927,3 +1015,10 @@ Settled with this revision, for the maintainer to confirm:
 21. **The skills a chip expects wait for 1.x;** nothing records them in 1.0. The app offers no launcher entry per chip; a default chip is set per profile or project ([scorecard.md](scorecard.md#the-default-chip)).
 22. **A chip's letter and glyph come from its name alone,** so they never change when another chip is added.
 23. **Skill switches in 1.0 cover Claude Code's personal skills only,** through [skill-toggles.md](skill-toggles.md); Codex's comes in 1.x, plugin skills show Claude Code's own plugin command, and OpenCode's stay read-only.
+
+Settled by the maintainer on 2026-12-12, after the design review:
+
+24. **Welcome has one decision per step, in a fixed frame,** with the evidence at the left and a decision column at the right, and one Primary and one `Secondary` leave button per step ([Welcome](#welcome)).
+25. **Welcome opens on Hello,** shown while `onboard` has not started. **Skip setup** on Hello, Install or Detect records the skip through `onboard`, and Home then offers **Set up Cyber**; Welcome does not reopen by itself.
+26. **Welcome has three moves of its own:** Hello's arrival with a blur (an opacity fallback where Rune can't blur text), the step slide, and a quote added in Index. They are the only motion in the app that departs from "pages switch at once", and they use the existing durations.
+27. **Detect reads into a scratch index while the person chooses, Index shows quotes as they are counted, and Deliver starts with the agent used most.** An agent unticked at Detect goes to `exclude_roots`; an agent unticked at Deliver is recorded as declined. The `onboard` side is the parent's 2026-12-12 amendment.
