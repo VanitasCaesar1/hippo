@@ -270,3 +270,164 @@ pub fn rules_toast(s: &mut State) {
             .detail("Check the simulator count before booting one"),
     );
 }
+
+fn welcome_detected() -> crate::onboard::Detected {
+    let line = serde_json::json!({
+        "event": "detect",
+        "agents": [
+            {
+                "tool": "claude-code",
+                "sessions": 612,
+                "oldest": "2026-06-14T09:00:00Z",
+                "newest": "2026-12-09T08:40:00Z",
+                "dirs": [
+                    {"path": "/Users/sample/.claude/projects", "display": "~/.claude/projects", "profile": "default", "files": 412, "protected": false},
+                    {"path": "/Users/sample/.claude-work/projects", "display": "~/.claude-work/projects", "profile": "work", "files": 200, "protected": false}
+                ]
+            },
+            {
+                "tool": "codex",
+                "sessions": 188,
+                "oldest": "2026-08-02T09:00:00Z",
+                "newest": "2026-12-08T17:10:00Z",
+                "dirs": [
+                    {"path": "/Users/sample/.codex/sessions", "display": "~/.codex/sessions", "profile": "default", "files": 188, "protected": false}
+                ]
+            },
+            {
+                "tool": "cursor",
+                "sessions": 64,
+                "oldest": "2026-10-01T09:00:00Z",
+                "newest": "2026-12-05T12:00:00Z",
+                "dirs": [
+                    {"path": "/Users/sample/Library/Application Support/Cursor", "display": "~/Library/Application Support/Cursor", "profile": "default", "files": 64, "protected": true}
+                ]
+            }
+        ],
+        "looked_in": []
+    })
+    .to_string();
+    crate::onboard::Detected::parse(&line).expect("the sample detect line parses")
+}
+
+fn welcome_engine() -> crate::welcome::Engine {
+    crate::welcome::Engine {
+        path: std::path::PathBuf::from("/Users/sample/.local/bin/cyber"),
+        version: Some("1.0.0".to_owned()),
+    }
+}
+
+fn feed(reading: &mut crate::onboard::Reading, lines: &[serde_json::Value]) {
+    for line in lines {
+        reading.apply(&line.to_string());
+    }
+}
+
+fn quote(id: u64, text: &str, count: u64, agents: &[&str]) -> serde_json::Value {
+    serde_json::json!({
+        "event": "repeated",
+        "id": id,
+        "quote": text,
+        "count": count,
+        "last": "2026-12-08T10:00:00Z",
+        "agents": agents,
+    })
+}
+
+fn welcome_at(step: crate::welcome::Step) -> crate::welcome::Welcome {
+    let mut w = crate::welcome::Welcome::at(step);
+    w.arrived = true;
+    w.engine = Some(welcome_engine());
+    w
+}
+
+fn open_welcome(s: &mut State, w: crate::welcome::Welcome) {
+    s.welcome = crate::welcome::Slot::Open(Box::new(w));
+}
+
+pub fn welcome_hello(s: &mut State) {
+    open_welcome(s, welcome_at(crate::welcome::Step::Hello));
+}
+
+pub fn welcome_arriving(s: &mut State) {
+    let mut w = welcome_at(crate::welcome::Step::Hello);
+    w.frozen = Some(0.45);
+    open_welcome(s, w);
+}
+
+pub fn welcome_install(s: &mut State) {
+    open_welcome(s, welcome_at(crate::welcome::Step::Install));
+}
+
+pub fn welcome_detect(s: &mut State) {
+    let mut w = welcome_at(crate::welcome::Step::Detect);
+    let detected = welcome_detected();
+    w.ticks = vec![true; detected.folders().len()];
+    w.detect = crate::welcome::Probe::Ready(detected);
+    w.read = crate::welcome::ReadState::Running;
+    open_welcome(s, w);
+}
+
+pub fn welcome_detect_none(s: &mut State) {
+    let mut w = welcome_at(crate::welcome::Step::Detect);
+    w.detect = crate::welcome::Probe::Ready(crate::onboard::Detected {
+        agents: Vec::new(),
+        looked_in: vec![
+            "~/.claude/projects".to_owned(),
+            "~/.codex/sessions".to_owned(),
+            "~/.cursor".to_owned(),
+        ],
+    });
+    open_welcome(s, w);
+}
+
+pub fn welcome_counting(s: &mut State) {
+    let mut w = welcome_at(crate::welcome::Step::Index);
+    let detected = welcome_detected();
+    w.ticks = vec![true; detected.folders().len()];
+    w.detect = crate::welcome::Probe::Ready(detected);
+    w.read = crate::welcome::ReadState::Running;
+    feed(
+        &mut w.reading,
+        &[
+            serde_json::json!({"event": "count", "files_done": 420, "files_total": 864, "sessions": 402, "corrections": 187, "reached": "2026-11-02T09:00:00Z"}),
+            quote(1, "use pnpm, not npm", 6, &["claude-code", "codex"]),
+            quote(2, "don't mock the database in tests", 4, &["claude-code"]),
+            quote(3, "keep the diff small", 3, &["codex"]),
+        ],
+    );
+    open_welcome(s, w);
+}
+
+pub fn welcome_ranked(s: &mut State) {
+    let mut w = welcome_at(crate::welcome::Step::Index);
+    let detected = welcome_detected();
+    w.ticks = vec![true; detected.folders().len()];
+    w.detect = crate::welcome::Probe::Ready(detected);
+    w.confirmed = true;
+    feed(
+        &mut w.reading,
+        &[
+            serde_json::json!({"event": "count", "files_done": 864, "files_total": 864, "sessions": 864, "corrections": 412, "reached": "2026-06-14T09:00:00Z"}),
+            serde_json::json!({"event": "confirmed", "excluded": 0, "sessions": 864, "corrections": 412}),
+            serde_json::json!({
+                "event": "thirty_days",
+                "corrections": 143,
+                "top": [
+                    quote(1, "use pnpm, not npm", 9, &["claude-code", "codex"]),
+                    quote(2, "don't mock the database in tests", 7, &["claude-code"]),
+                    quote(3, "keep the diff small", 5, &["codex", "cursor"]),
+                ],
+            }),
+            serde_json::json!({"event": "end", "outcome": "committed", "files_done": 864, "sessions": 864, "corrections": 412, "excluded": 0}),
+        ],
+    );
+    w.estimate = Some(crate::onboard::Estimate {
+        calls: 4,
+        command: "claude -p".to_owned(),
+        model_found: true,
+        looked_for: vec!["claude".to_owned()],
+    });
+    w.estimate_asked = true;
+    open_welcome(s, w);
+}

@@ -243,7 +243,7 @@ impl State {
     }
 
     pub fn modal_open(&self) -> bool {
-        self.confirm.is_some() || self.acts.sheet.is_some()
+        self.confirm.is_some() || self.acts.sheet.is_some() || self.welcome_open()
     }
 }
 

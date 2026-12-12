@@ -1,6 +1,8 @@
+use std::io::{BufRead, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
 
 use rune::Waker;
 
@@ -234,6 +236,202 @@ impl Runner {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ask {
+    Version,
+    Status,
+    Detect,
+    Read,
+    Estimate,
+    Skip,
+    Leave,
+}
+
+impl Ask {
+    pub fn args(self) -> &'static [&'static str] {
+        match self {
+            Ask::Version => &["--version"],
+            Ask::Status => &["onboard", "status"],
+            Ask::Detect => &["onboard", "detect"],
+            Ask::Read => &["onboard", "read"],
+            Ask::Estimate => &["onboard", "draft", "--estimate"],
+            Ask::Skip => &["onboard", "skip"],
+            Ask::Leave => &["onboard", "keep", "--leave"],
+        }
+    }
+
+    pub fn words(self) -> String {
+        self.args().join(" ")
+    }
+
+    fn takes_input(self) -> bool {
+        self == Ask::Read
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Item {
+    Line(String),
+    Ended { code: Option<i32>, stderr: String },
+    Failed(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Message {
+    pub ask: Ask,
+    pub run: u64,
+    pub item: Item,
+}
+
+type Input = Arc<Mutex<Option<std::process::ChildStdin>>>;
+
+pub struct Feed {
+    tx: Sender<Message>,
+    rx: Receiver<Message>,
+    waker: Option<Waker>,
+    next: u64,
+    live: Vec<(u64, Ask, Input)>,
+}
+
+impl Default for Feed {
+    fn default() -> Self {
+        let (tx, rx) = channel();
+        Feed {
+            tx,
+            rx,
+            waker: None,
+            next: 1,
+            live: Vec::new(),
+        }
+    }
+}
+
+#[allow(clippy::disallowed_methods)]
+fn spawn_feed(bin: &Path, home: &Path, ask: Ask) -> std::io::Result<std::process::Child> {
+    use std::os::unix::process::CommandExt;
+    Command::new(bin)
+        .args(ask.args())
+        .env("CYBER_HOME", home)
+        .stdin(if ask.takes_input() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .process_group(0)
+        .spawn()
+}
+
+fn tail_reader(mut from: impl Read + Send + 'static) -> std::thread::JoinHandle<String> {
+    std::thread::spawn(move || {
+        let mut all = Vec::new();
+        let mut chunk = [0u8; 4096];
+        while let Ok(n) = from.read(&mut chunk) {
+            if n == 0 {
+                break;
+            }
+            all.extend_from_slice(&chunk[..n]);
+            if all.len() > 2 * STDERR_KEPT {
+                all.drain(..all.len() - STDERR_KEPT);
+            }
+        }
+        tail_of(&all, STDERR_KEPT)
+    })
+}
+
+fn pump(
+    mut child: std::process::Child,
+    ask: Ask,
+    run: u64,
+    input: Input,
+    tx: Sender<Message>,
+    waker: Option<Waker>,
+) {
+    let send = |item: Item| {
+        let _ = tx.send(Message { ask, run, item });
+        if let Some(w) = &waker {
+            w();
+        }
+    };
+    let stderr = child.stderr.take().map(tail_reader);
+    if let Some(out) = child.stdout.take() {
+        for line in std::io::BufReader::new(out).lines() {
+            let Ok(line) = line else { break };
+            if !line.trim().is_empty() {
+                send(Item::Line(line));
+            }
+        }
+    }
+    let code = child.wait().ok().and_then(|s| s.code());
+    let stderr = stderr.and_then(|h| h.join().ok()).unwrap_or_default();
+    input.lock().unwrap_or_else(|p| p.into_inner()).take();
+    send(Item::Ended { code, stderr });
+}
+
+impl Feed {
+    pub fn set_waker(&mut self, waker: Waker) {
+        self.waker = Some(waker);
+    }
+
+    pub fn start(&mut self, ask: Ask, bin: PathBuf, home: PathBuf) -> u64 {
+        let run = self.next;
+        self.next += 1;
+        let input: Input = Arc::default();
+        self.live.push((run, ask, input.clone()));
+        let (tx, waker) = (self.tx.clone(), self.waker.clone());
+        match spawn_feed(&bin, &home, ask) {
+            Ok(mut child) => {
+                *input.lock().unwrap_or_else(|p| p.into_inner()) = child.stdin.take();
+                std::thread::spawn(move || pump(child, ask, run, input, tx, waker));
+            }
+            Err(e) => {
+                let item = Item::Failed(format!("Can't start {}: {e}", bin.display()));
+                let _ = tx.send(Message { ask, run, item });
+                if let Some(w) = waker {
+                    w();
+                }
+            }
+        }
+        run
+    }
+
+    pub fn is_running(&self, ask: Ask) -> bool {
+        self.live.iter().any(|(_, a, _)| *a == ask)
+    }
+
+    pub fn running(&self, ask: Ask) -> Option<u64> {
+        self.live
+            .iter()
+            .rev()
+            .find(|(_, a, _)| *a == ask)
+            .map(|(run, ..)| *run)
+    }
+
+    pub fn send(&self, run: u64, line: &str) -> bool {
+        let Some((_, _, input)) = self.live.iter().find(|(r, ..)| *r == run) else {
+            return false;
+        };
+        let mut guard = input.lock().unwrap_or_else(|p| p.into_inner());
+        let Some(stdin) = guard.as_mut() else {
+            return false;
+        };
+        writeln!(stdin, "{line}")
+            .and_then(|()| stdin.flush())
+            .is_ok()
+    }
+
+    pub fn drain(&mut self) -> Vec<Message> {
+        let got: Vec<Message> = self.rx.try_iter().collect();
+        for m in &got {
+            if matches!(m.item, Item::Ended { .. } | Item::Failed(_)) {
+                self.live.retain(|(run, ..)| *run != m.run);
+            }
+        }
+        got
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::disallowed_methods)]
 mod tests {
@@ -318,6 +516,33 @@ mod tests {
     fn the_fixed_commands_are_dream_and_schedule_install_only() {
         assert_eq!(Job::Dream.args(), ["dream"]);
         assert_eq!(Job::ScheduleInstall.args(), ["schedule", "install"]);
+    }
+
+    #[test]
+    fn the_fixed_onboard_questions_only_read_or_leave() {
+        let all = [
+            Ask::Version,
+            Ask::Status,
+            Ask::Detect,
+            Ask::Read,
+            Ask::Estimate,
+            Ask::Skip,
+            Ask::Leave,
+        ];
+        let words: Vec<String> = all.iter().map(|a| a.words()).collect();
+        assert_eq!(
+            words,
+            [
+                "--version",
+                "onboard status",
+                "onboard detect",
+                "onboard read",
+                "onboard draft --estimate",
+                "onboard skip",
+                "onboard keep --leave",
+            ]
+        );
+        assert_eq!(all.iter().filter(|a| a.takes_input()).count(), 1);
     }
 
     #[test]

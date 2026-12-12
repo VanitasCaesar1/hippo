@@ -63,6 +63,17 @@ pub fn window(s: &State, cx: &mut Cx<State>) -> El {
     {
         s.sockets_w.set(w);
     }
+    if s.welcome_open() || s.welcome_asking() {
+        let toasts = crate::ui::toast::layer(&t, s, crate::ui::toast::bottom_inset(false));
+        let page = crate::welcome_view::screen(&t, s, leading, window_w, cx.is_reduced_motion());
+        let window = row()
+            .key("window")
+            .w_full()
+            .h_full()
+            .fill(t.canvas)
+            .child(page);
+        return rune_kit::root(window, toasts);
+    }
     let body = match s.section {
         _ if s.parts => crate::parts::screen(&t, s),
         Section::Home => crate::home::screen(&t, s),

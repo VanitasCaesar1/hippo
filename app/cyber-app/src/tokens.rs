@@ -303,6 +303,12 @@ pub mod space {
     pub const RING_ROOM: f32 = FOCUS_WEIGHT + FOCUS_OFFSET;
     pub const WINDOW: (f32, f32) = (1280.0, 760.0);
     pub const WINDOW_MIN: (f32, f32) = (880.0, 600.0);
+    pub const WELCOME_COLUMN: f32 = 300.0;
+    pub const WELCOME_STEP_H: f32 = 24.0;
+    pub const WELCOME_TICK: f32 = 16.0;
+    pub const WELCOME_DOT: f32 = 6.0;
+    pub const WELCOME_ROW: f32 = 52.0;
+    pub const WELCOME_TEXT_W: f32 = 520.0;
 }
 
 pub mod motion {
@@ -317,6 +323,36 @@ pub mod motion {
     pub const TIP_IN: f64 = 0.12;
     pub const TIP_OUT: f64 = 0.08;
     pub const TIP_SCALE: f32 = 0.96;
+
+    pub struct Arrive {
+        pub gap: f32,
+        pub enter: f32,
+        pub blur: f32,
+    }
+
+    pub struct Step {
+        pub shift: f32,
+        pub exit: f32,
+        pub enter: f32,
+    }
+
+    pub struct Appear {
+        pub fade: f32,
+    }
+
+    pub const ARRIVE: Arrive = Arrive {
+        gap: 0.080,
+        enter: SHEET_IN,
+        blur: 6.0,
+    };
+
+    pub const STEP: Step = Step {
+        shift: 24.0,
+        exit: SLIDE_QUICK,
+        enter: SHEET_IN,
+    };
+
+    pub const APPEAR: Appear = Appear { fade: SHEET_OUT };
 }
 
 #[cfg(test)]

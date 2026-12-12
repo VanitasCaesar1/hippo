@@ -64,7 +64,10 @@ def main():
             problems.append(f"{png.name}: Rune warnings {tree['warnings']}")
         names = json.dumps(tree.get("accessibility", {}))
         # An open sheet is modal: the tree holds the sheet alone, behind it nothing is reachable.
-        if png.name.startswith("search"):
+        if png.name.startswith("welcome"):
+            index = png.name.startswith(("welcome-counting", "welcome-ranked"))
+            needs = ('"Setup steps"', '"Skip drafting"' if index else '"Skip setup"')
+        elif png.name.startswith("search"):
             needs = ('"Search"',)
         elif png.name.startswith("home-checks"):
             needs = ('"Run checks"',)
